@@ -1,0 +1,12 @@
+# Decision Log
+
+| # | Title | Status | Date |
+|---|---|---|---|
+| [0001](0001-whatsapp-dual-provider.md) | Canal dual de WhatsApp detrás de una interfaz de proveedor | Accepted | 2026-10-27 |
+| [0002](0002-postgresql-as-queue-and-bus.md) | PostgreSQL como estado, cola y bus | Accepted | 2026-10-27 |
+| [0003](0003-own-opaque-scrypt-sessions.md) | Autenticación propia con sesiones opacas y scrypt | Accepted | 2026-10-27 |
+| [0004](0004-two-step-appointments.md) | Citas en dos pasos con token de confirmación | Accepted | 2026-10-27 |
+| [0005](0005-versioned-encryption.md) | Cifrado versionado AES-256-GCM | Accepted | 2026-10-27 |
+| [0006](0006-data-classification-and-retention.md) | Clasificación de datos, retención técnica y borrado manual | Accepted | 2026-10-27 |
+| [0007](0007-daily-backup-and-external-health-alert.md) | Backup diario automático y alerta externa de salud | Accepted | 2026-10-27 |
+| [0008](0008-agency-admin-via-seed.md) | Usuario admin de la agencia creado por el seed | Accepted | 2026-10-27 |
