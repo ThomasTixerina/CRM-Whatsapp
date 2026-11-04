@@ -10,3 +10,5 @@
 | [0006](0006-data-classification-and-retention.md) | Clasificación de datos, retención técnica y borrado manual | Accepted | 2026-10-27 |
 | [0007](0007-daily-backup-and-external-health-alert.md) | Backup diario automático y alerta externa de salud | Accepted | 2026-10-27 |
 | [0008](0008-agency-admin-via-seed.md) | Usuario admin de la agencia creado por el seed | Accepted | 2026-10-27 |
+| [0009](0009-calendar-read-blocking-write-best-effort.md) | Calendar: lectura bloqueante, escritura best-effort idempotente | Accepted | 2026-10-31 |
+| [0010](0010-baileys-inside-worker.md) | Baileys dentro del worker con puente de emisor | Accepted | 2026-11-02 |

@@ -253,7 +253,7 @@ cambiar contraseña.
 
 | Área | Impacto | Notes |
 |---|---|---|
-| Database | Nuevo esquema, ~25 entidades | Prisma migrate, UTC `timestamptz`, montos en centavos MXN |
+| Database | Nuevo esquema, ~11 entidades en Fase 1 (resto en Fase 2) | Prisma migrate, UTC `timestamptz`, montos en centavos MXN |
 | API contract | Nuevo y aditivo | `/api/webhooks/ycloud`, `/api/widget`, `/api/realtime` SSE, OAuth callbacks |
 | Frontend | 9 pantallas + 4 públicas | shadcn/ui, sistema de diseño aprobado en Probar primero |
 | Tests | Suite nuevo | Vitest de dominio y herramientas; Playwright de login, Probar y Conversaciones; CI con lint+test+build |
@@ -362,3 +362,86 @@ alertas de salud (opcional).
   detener el worker, el webhook configurado recibe la alerta.
 - Cada instalación nueva incluye el usuario admin de la agencia creado por el
   seed, con cambio de contraseña forzado en el primer login.
+
+---
+
+## Estado de implementación
+
+| Fase | Alcance | Estado |
+|---|---|---|
+| 1 | Núcleo: arranque local, auth propia, modelo de datos, panel base | Cerrada |
+| 2 | Motor de conversaciones, chat web, bandeja de Conversaciones | Cerrada |
+| 3 | Agenda de dos pasos y Calendar (ADR-0004, ADR-0009) | Cerrada con comentarios |
+| 4 | YCloud y entrega real: cola de salida, ventana 24 h, plantillas, recordatorios, Canales | Cerrada con comentarios (2026-11-02) |
+| 4B | Canal de pruebas Baileys: socket en el worker, sesión cifrada, QR en panel, borrado de sesión | Implementada en local; pendiente emparejar un chip |
+
+Verificación de cierre de Fase 4: lint y typecheck limpios, 90 pruebas en 14
+archivos, `next build` en verde. Prueba de humo de Canales sobre el servidor
+limpio: login, `/resumen`, configuración del canal, validación de E.164 en
+guardado y en envío de prueba, estado vacío de entregas; 45 respuestas, ningún
+HTTP ≥ 400, ningún error de consola.
+
+Fuera de alcance por decisión de la fase: Baileys, Gmail, Sheets, Slack y Stripe
+quedan para 4B/4C. La verificación de un envío real por YCloud queda pendiente
+de credenciales y de un destinatario con ventana de 24 h abierta.
+
+### Deuda menor registrada al cierre
+
+1. `formatAppointmentMoment` puede componer `24:00` cuando la cita cae a
+   medianoche.
+2. El envío de prueba del panel no tiene límite de frecuencia.
+3. `yCloudApiKeySource` puede reportar la clave del panel aunque no se pueda
+   descifrar.
+4. El número de variables de la plantilla de recordatorio no se valida en
+   local; YCloud lo rechaza en el envío.
+5. El heartbeat del worker no actualiza `startedAt`, así que `/api/health`
+   conserva el arranque original tras reiniciar.
+6. No hay `favicon.ico`; el navegador registra un 404 al cargar el login.
+
+### Fase 4B — canal de pruebas Baileys
+
+Implementado:
+
+- Conector dentro del worker líder (ADR-0010): socket único, arranque solo con
+  `WHATSAPP_BAILEYS_ENABLED="true"` y `ENCRYPTION_KEY`; se detiene al apagar el
+  worker y reconecta con backoff. Antes de emparejar reintenta cada 5 s para no
+  congelar el QR.
+- Sesión cifrada en `.baileys/` con el sobre `v1:` (ADR-0005). Un archivo en
+  claro o indescifrable se ignora y obliga a emparejar de nuevo.
+- Entrada: `messages.upsert` → `normalizeBaileysInbound` → `ingestInboundMessage`,
+  con deduplicación por `messageKey`. Se descartan ecos (`fromMe`), grupos,
+  estados, canales y JIDs LID sin teléfono real (`senderPn`). El teléfono debe
+  caer en el rango E.164 (8–15 dígitos) para no crear contactos inatendibles.
+- Salida: `outbound.ts` despacha por `activeProviderId()` a través de
+  `baileys-bridge.ts`; sin ventana de 24 h, sin plantillas y solo texto. Si el
+  socket no está conectado, el job vuelve a la cola.
+- Panel: banner de canal de pruebas, tarjeta con estado en vivo, QR (terminal y
+  panel, TTL 120 s, solo ADMIN), aviso de riesgo de bloqueo y borrado de la
+  sesión local desde el panel (ADR-0006).
+- Guardas de proveedor único: el webhook de YCloud responde 200 `provider
+  inactive` y el envío de prueba del panel se rechaza con Baileys activo.
+- `scripts/dev.mjs` ahora quita comillas del `.env` como hace Next; sin eso el
+  worker leía `"true"` y nunca encendía el conector.
+
+Verificación: lint y typecheck limpios, 111 pruebas en 16 archivos, `next build`
+en verde. Prueba de humo del panel: `/canales` muestra el estado `qr`, el
+endpoint devuelve el PNG (320×320) y el navegador lo renderiza sin errores de
+consola ni HTTP ≥ 400. El borrado de sesión desde el panel responde con el toast
+y el worker genera un QR nuevo.
+
+Pendiente y deuda:
+
+1. Emparejar un número real exige un chip o eSIM con SMS/voz; no se ha
+   vinculado ninguno. Un eSIM de datos (Airalo, Holafly) no sirve. Por eso
+   `WHATSAPP_BAILEYS_ENABLED` queda en `false` y se enciende solo para la
+   sesión de emparejamiento.
+2. No hay confirmaciones de entrega/lectura (`messages.update`): el mensaje
+   queda en `SENT`.
+3. Tras `logged_out` o un error de arranque, borrar la sesión desde el panel no
+   reinicia el conector; hay que reiniciar el worker.
+4. Un mensaje direccionado por LID sin `senderPn` se ignora (con aviso en el
+   log); no hay fallback por teléfono.
+5. `npm audit` reporta 21 avisos (2 low, 19 moderate) en dependencias de
+   Baileys; no hay high ni critical.
+6. La versión queda pineada en `baileys@6.7.24`; la 7.x sigue en RC y añade un
+   binario nativo.

@@ -1,0 +1,33 @@
+# Dependencias
+node_modules/
+
+# Compilados de dev y build
+.next/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Cliente generado por Prisma (se regenera con npm run db:generate)
+src/generated/
+
+# Archivos locales del servidor de Prisma (@prisma/dev)
+.prisma-dev/
+
+# Entorno y secretos
+.env
+.env.local
+
+# Sesión cifrada del canal de pruebas (Baileys)
+.baileys/
+
+# Sessions y logs
+sessions/
+logs/
+*.log
+
+# Artefactos de sesiones de navegador (capturas y trazas)
+.playwright-mcp/
+
+# Sistema
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,561 @@
+// Esquema de Atiende — PostgreSQL. Las fechas van en UTC y la presentación
+// se hace en la zona del negocio. Los montos van en centavos.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Núcleo
+// ---------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+model AgencySettings {
+  id          String   @id @default("main")
+  agencyName  String   @default("Atiende")
+  logoAssetId String?  @unique
+  updatedAt   DateTime @updatedAt
+
+  logoAsset Asset? @relation("AgencyLogo", fields: [logoAssetId], references: [id])
+}
+
+enum AssetKind {
+  AGENCY_LOGO
+  ASSISTANT_AVATAR
+}
+
+model Asset {
+  id        String    @id @default(cuid())
+  kind      AssetKind
+  mime      String
+  bytes     Bytes
+  createdAt DateTime  @default(now())
+
+  agencySettings AgencySettings?    @relation("AgencyLogo")
+  avatarBehavior AssistantBehavior? @relation("BehaviorAvatar")
+}
+
+model Business {
+  id                       String   @id @default(cuid())
+  name                     String
+  focus                    String   @default("") @db.Text
+  address                  String   @default("")
+  phone                    String   @default("")
+  website                  String   @default("")
+  privacyUrl               String   @default("")
+  timezone                 String   @default("America/Mexico_City")
+  currency                 String   @default("MXN")
+  assistantOn              Boolean  @default(false)
+  aiModel                  String   @default("anthropic/claude-haiku-5.5")
+  extraKnowledge           String   @default("") @db.Text
+  safeMode                 Boolean  @default(false)
+  allowedDomains           String   @default("") @db.Text
+  whatsappNumber           String   @default("")
+  reminderTemplate         String   @default("")
+  reminderTemplateLanguage String   @default("es_MX")
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  behavior           AssistantBehavior?
+  hours              BusinessHour[]
+  services           Service[]
+  faqs               Faq[]
+  conversations      Conversation[]
+  jobs               AgentJob[]
+  drafts             AppointmentDraft[]
+  appointments       Appointment[]
+  activities         Activity[]
+  realtimeEvents     RealtimeEvent[]
+  scheduledTasks     SchedulerTask[]
+  oauthAccount       OauthAccount?
+  integrationSecrets IntegrationSecret[]
+}
+
+// ---------------------------------------------------------------------------
+// Asistente: comportamiento y conocimiento
+// ---------------------------------------------------------------------------
+
+enum Tone {
+  CERCANO
+  PROFESIONAL
+  DIRECTO
+}
+
+enum OffHoursMode {
+  /// Seguir atendiendo y agendar
+  ATENDER
+  /// Solo tomar el recado
+  SOLO_RECADO
+}
+
+model AssistantBehavior {
+  id                String       @id @default(cuid())
+  businessId        String       @unique
+  assistantName     String       @default("Atiende")
+  avatarAssetId     String?      @unique
+  tone              Tone         @default(CERCANO)
+  welcome           String       @default("")
+  instructions      String       @default("") @db.Text
+  neverDo           String       @default("") @db.Text
+  offHoursMode      OffHoursMode @default(ATENDER)
+  // Cuándo pasar a una persona
+  handoffQueja      Boolean      @default(true)
+  handoffUrgencia   Boolean      @default(true)
+  handoffPideHumano Boolean      @default(true)
+  handoffNoSabe     Boolean      @default(true)
+  handoffRegla      String       @default("") @db.Text
+  urgencyTerms      String       @default("") @db.Text
+  updatedAt         DateTime     @updatedAt
+
+  business    Business @relation(fields: [businessId], references: [id])
+  avatarAsset Asset?   @relation("BehaviorAvatar", fields: [avatarAssetId], references: [id])
+}
+
+model BusinessHour {
+  id           String @id @default(cuid())
+  businessId   String
+  /// 0 = domingo … 6 = sábado
+  day          Int
+  /// Minutos desde la medianoche (540 = 9:00)
+  openMinutes  Int
+  closeMinutes Int
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, day, openMinutes, closeMinutes])
+}
+
+// ---------------------------------------------------------------------------
+// Contactos, conversaciones y citas (se usan desde la Fase 2)
+// ---------------------------------------------------------------------------
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String   @default("")
+  phone     String?  @unique
+  email     String   @default("")
+  note      String   @default("") @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversations Conversation[]
+  drafts        AppointmentDraft[]
+  appointments  Appointment[]
+  activities    Activity[]
+}
+
+model Service {
+  id                 String    @id @default(cuid())
+  businessId         String
+  name               String
+  description        String    @default("") @db.Text
+  durationMinutes    Int       @default(30)
+  priceKind          PriceKind @default(CONSULTAR)
+  priceCents         Int?
+  requiresEvaluation Boolean   @default(false)
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  business     Business           @relation(fields: [businessId], references: [id])
+  drafts       AppointmentDraft[]
+  appointments Appointment[]
+
+  @@index([businessId, active])
+}
+
+enum PriceKind {
+  FIJO
+  DESDE
+  CONSULTAR
+}
+
+model Faq {
+  id         String   @id @default(cuid())
+  businessId String
+  question   String
+  answer     String   @db.Text
+  order      Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, order])
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios y sesiones (ADR-0003)
+// ---------------------------------------------------------------------------
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  name               String   @default("")
+  role               Role     @default(MEMBER)
+  passwordHash       String
+  mustChangePassword Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  sessions Session[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Caché del catálogo de modelos de OpenRouter (Ajustes)
+// ---------------------------------------------------------------------------
+
+model ModelCache {
+  id        String   @id @default("openrouter")
+  payload   Json
+  fetchedAt DateTime @default(now()) @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Conversaciones y mensajes (Fase 2)
+// ---------------------------------------------------------------------------
+
+enum ConversationChannel {
+  WEB
+  WHATSAPP
+}
+
+enum ConversationStatus {
+  OPEN
+  HANDOFF
+  NEEDS_ATTENTION
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Conversation {
+  id            String              @id @default(cuid())
+  businessId    String
+  contactId     String?
+  channel       ConversationChannel @default(WEB)
+  status        ConversationStatus  @default(OPEN)
+  handoffAt     DateTime?
+  handoffReason String?             @db.Text
+  meta          Json?
+  lastMessageAt DateTime            @default(now())
+  lastInboundAt DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  business       Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contact        Contact?           @relation(fields: [contactId], references: [id])
+  messages       Message[]
+  jobs           AgentJob[]
+  drafts         AppointmentDraft[]
+  appointments   Appointment[]
+  activities     Activity[]
+  scheduledTasks SchedulerTask[]
+
+  @@index([businessId, status])
+  @@index([businessId, lastMessageAt])
+}
+
+model Message {
+  id               String                 @id @default(cuid())
+  conversationId   String
+  messageKey       String?
+  role             MessageRole
+  content          String                 @db.Text
+  toolCalls        Json?
+  toolResults      Json?
+  tokensIn         Int?
+  tokensOut        Int?
+  deliveryStatus   MessageDeliveryStatus?
+  externalId       String?
+  sentAt           DateTime?
+  sendError        String?                @db.Text
+  outboundAttempts Int                    @default(0)
+  templateName     String?
+  createdAt        DateTime               @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, messageKey])
+  @@index([conversationId, createdAt])
+  @@index([deliveryStatus])
+  @@index([externalId])
+}
+
+enum MessageDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+// ---------------------------------------------------------------------------
+// Cola de trabajo (ADR-0002): un turno = una ejecución de IA sobre una
+// conversación. `web` encola y `worker` consume con FOR UPDATE SKIP LOCKED.
+// ---------------------------------------------------------------------------
+
+enum AgentJobKind {
+  TURN
+  OUTBOUND
+  SEND_REMINDER
+  CONFIRM_APPOINTMENT
+  CANCEL_APPOINTMENT
+}
+
+enum AgentJobStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+model AgentJob {
+  id             String         @id @default(cuid())
+  kind           AgentJobKind   @default(TURN)
+  status         AgentJobStatus @default(PENDING)
+  businessId     String
+  conversationId String?
+  payload        Json?
+  dedupeKey      String?        @unique
+  attempts       Int            @default(0)
+  maxAttempts    Int            @default(3)
+  availableAt    DateTime       @default(now())
+  lockedBy       String?
+  lockedAt       DateTime?
+  lastError      String?        @db.Text
+  finishedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt])
+  @@index([businessId])
+  @@index([conversationId])
+}
+
+// Latido del worker líder. `/api/health` (Fase F) lee `lastBeatAt` para saber
+// si hay un worker vivo; si queda viejo, se dispara la alerta (ADR-0007).
+model WorkerHeartbeat {
+  id         String   @id @default("main")
+  workerId   String   @default("leader")
+  startedAt  DateTime @default(now())
+  lastBeatAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Citas en dos pasos (ADR-0004): propuesta con token de 12 h → confirmación.
+// ---------------------------------------------------------------------------
+
+enum AppointmentDraftStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  DISCARDED
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CANCELLED
+}
+
+model AppointmentDraft {
+  id             String                 @id @default(cuid())
+  businessId     String
+  conversationId String
+  contactId      String?
+  serviceId      String?
+  startAt        DateTime
+  endAt          DateTime
+  tokenHash      String                 @unique
+  tokenExpiresAt DateTime
+  status         AppointmentDraftStatus @default(PENDING)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  business     Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contact      Contact?     @relation(fields: [contactId], references: [id])
+  service      Service?     @relation(fields: [serviceId], references: [id])
+  appointment  Appointment?
+
+  @@index([conversationId, status])
+  @@index([businessId, startAt])
+}
+
+model Appointment {
+  id             String            @id @default(cuid())
+  businessId     String
+  conversationId String
+  contactId      String?
+  serviceId      String?
+  draftId        String?           @unique
+  startAt        DateTime
+  endAt          DateTime
+  status         AppointmentStatus @default(BOOKED)
+  iCalUID        String            @unique
+  googleEventId  String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  business       Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversation   Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contact        Contact?          @relation(fields: [contactId], references: [id])
+  service        Service?          @relation(fields: [serviceId], references: [id])
+  draft          AppointmentDraft? @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  scheduledTasks SchedulerTask[]
+
+  @@index([businessId, startAt])
+}
+
+// ---------------------------------------------------------------------------
+// Actividad: traza legible para humanos (modo seguro, handoff, urgencias,
+// borrado). ADR-0006 y criterio 10.
+// ---------------------------------------------------------------------------
+
+enum ActivityKind {
+  URGENCY
+  HANDOFF
+  APPOINTMENT_PROPOSED
+  APPOINTMENT_CONFIRMED
+  CONTACT_DELETED
+  SIMULATED
+  OTHER
+}
+
+model Activity {
+  id             String       @id @default(cuid())
+  businessId     String
+  conversationId String?
+  contactId      String?
+  kind           ActivityKind
+  summary        String       @db.Text
+  simulated      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contact      Contact?      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([conversationId])
+}
+
+// ---------------------------------------------------------------------------
+// Eventos de tiempo real para el panel (SSE, ADR-0002). Se purgan a las 72 h.
+// ---------------------------------------------------------------------------
+
+model RealtimeEvent {
+  id         String   @id @default(cuid())
+  businessId String
+  type       String
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Tareas programadas (ADR-0002): recordatorios con ventana de recuperación.
+// ---------------------------------------------------------------------------
+
+enum SchedulerTaskKind {
+  SEND_REMINDER
+}
+
+enum SchedulerTaskStatus {
+  PENDING
+  PROCESSING
+  DONE
+  SKIPPED
+  FAILED
+}
+
+model SchedulerTask {
+  id             String              @id @default(cuid())
+  kind           SchedulerTaskKind   @default(SEND_REMINDER)
+  status         SchedulerTaskStatus @default(PENDING)
+  businessId     String
+  conversationId String?
+  appointmentId  String?
+  runAt          DateTime
+  attempts       Int                 @default(0)
+  lastError      String?             @db.Text
+  skippedReason  String?             @db.Text
+  lockedBy       String?
+  lockedAt       DateTime?
+  doneAt         DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  appointment  Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAt])
+  @@index([businessId])
+}
+
+// ---------------------------------------------------------------------------
+// Integraciones externas (ADR-0005/0006): cuenta Google central por negocio y
+// secretos de integración cifrados con AES-256-GCM v1.
+// ---------------------------------------------------------------------------
+
+model OauthAccount {
+  id           String    @id @default(cuid())
+  businessId   String    @unique
+  provider     String    @default("google")
+  email        String
+  scope        String    @db.Text
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime?
+  connectedAt  DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model IntegrationSecret {
+  id          String   @id @default(cuid())
+  businessId  String
+  integration String
+  name        String
+  value       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, integration, name])
+}

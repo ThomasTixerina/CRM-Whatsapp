@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Blocks,
+  BookOpen,
+  Bot,
+  FlaskConical,
+  Gauge,
+  MessagesSquare,
+  Radio,
+  ScrollText,
+  Settings,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
+
+const items: Item[] = [
+  { href: "/resumen", label: "Resumen", icon: Gauge },
+  { href: "/comportamiento", label: "Comportamiento", icon: Bot },
+  { href: "/conocimiento", label: "Conocimiento", icon: BookOpen },
+  { href: "/integraciones", label: "Integraciones", icon: Blocks },
+  { href: "/canales", label: "Canales", icon: Radio },
+  { href: "/probar", label: "Probar", icon: FlaskConical },
+  { href: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
+  { href: "/actividad", label: "Actividad", icon: ScrollText },
+  { href: "/ajustes", label: "Ajustes", icon: Settings },
+];
+
+export function PanelNav({ isAdmin }: { isAdmin: boolean }) {
+  const pathname = usePathname();
+  const visible = items.filter((i) => i.href !== "/ajustes" || isAdmin);
+
+  return (
+    <nav className="flex flex-col gap-0.5 px-3">
+      {visible.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              active
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
