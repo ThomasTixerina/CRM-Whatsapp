@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { hasCapability, ROLE_LABEL } from "@/lib/permissions";
 import { requireUser } from "@/server/auth";
 import { logoutAction } from "@/server/actions/session";
 import { PanelNav } from "@/components/panel-nav";
@@ -10,6 +11,8 @@ import { LogOut } from "lucide-react";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const canViewConfig = hasCapability(user.role, "config:view");
+  const canManageUsers = hasCapability(user.role, "users:manage");
   const settings = await prisma.agencySettings.findUnique({ where: { id: "main" } });
   const agencyName = settings?.agencyName ?? "Atiende";
   const hasLogo = Boolean(settings?.logoAssetId);
@@ -35,7 +38,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           )}
           <span className="text-[15px] leading-tight font-semibold tracking-tight">{agencyName}</span>
         </div>
-        <PanelNav isAdmin={user.role === "ADMIN"} />
+        <PanelNav canViewConfig={canViewConfig} canManageUsers={canManageUsers} />
         <div className="mt-auto px-4 pb-5">
           <Separator className="mb-3" />
           <div className="flex items-center gap-2.5">
@@ -47,7 +50,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium">{user.name}</p>
               <p className="text-muted-foreground truncate text-[11px]">
-                {user.role === "ADMIN" ? "Administrador" : "Miembro"}
+                {user.role ? ROLE_LABEL[user.role] : "Sin acceso"}
               </p>
             </div>
             <form action={logoutAction}>
@@ -56,7 +59,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
               </Button>
             </form>
           </div>
-          {user.role === "ADMIN" ? null : (
+          {canViewConfig ? null : (
             <Badge variant="secondary" className="mt-3 w-full justify-center">
               Modo operación
             </Badge>

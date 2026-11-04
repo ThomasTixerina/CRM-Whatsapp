@@ -128,7 +128,7 @@ export async function runTurn(job: {
     lastUserMessageAt: lastUser?.createdAt ?? null,
   });
   const toolSpecs = tools.map(toToolSpec);
-  const model = business.aiModel || process.env.AI_MODEL || "anthropic/claude-haiku-5.5";
+  const model = business.aiModel || process.env.AI_MODEL || "deepseek/deepseek-v4.1-flash";
 
   let executedToolCalls = 0;
   let forcedFinal = false;

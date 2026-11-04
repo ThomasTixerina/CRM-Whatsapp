@@ -1,10 +1,10 @@
 import { ScrollText } from "lucide-react";
-import { requireUser } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function ActividadPage() {
-  await requireUser();
+  await requireCapability("activity:view");
   return (
     <div className="space-y-6">
       <header className="flex items-end justify-between gap-3">

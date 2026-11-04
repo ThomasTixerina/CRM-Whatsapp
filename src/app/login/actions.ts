@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import {
+  clearLoginAttempts,
   currentIp,
   loginBlockedFor,
   loginWithPassword,
@@ -26,5 +27,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     registerFailedLogin(ip);
     return { error: result.error };
   }
-  redirect(result.mustChange ? "/cambiar-clave" : "/resumen");
+  clearLoginAttempts(ip);
+  if (result.mustChange) redirect("/cambiar-clave");
+  redirect(result.hasAccess ? "/resumen" : "/solicitar-acceso");
 }

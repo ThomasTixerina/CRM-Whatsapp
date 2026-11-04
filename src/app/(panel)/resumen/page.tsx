@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { envConfig } from "@/lib/config";
+import { hasCapability } from "@/lib/permissions";
 import { requireUser } from "@/server/auth";
 import { AssistantToggle } from "@/components/assistant-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -32,11 +33,13 @@ function StatusItem({ done, label }: { done: boolean; label: string }) {
 
 export default async function ResumenPage() {
   const user = await requireUser();
-  const isAdmin = user.role === "ADMIN";
-  const business = await prisma.business.findFirst({
-    orderBy: { createdAt: "asc" },
-    include: { behavior: true },
-  });
+  const canConfigure = hasCapability(user.role, "config:write");
+  const business = user.membership
+    ? await prisma.business.findUnique({
+        where: { id: user.membership.businessId },
+        include: { behavior: true },
+      })
+    : null;
 
   const counts = business
     ? await Promise.all([
@@ -54,7 +57,7 @@ export default async function ResumenPage() {
       <header>
         <h1 className="page-title">Resumen</h1>
         <p className="page-sub">
-          {isAdmin
+          {canConfigure
             ? "El pulso de la instalación: qué está listo y qué falta para el primer cliente real."
             : "El pulso de la instalación."}
         </p>
@@ -71,7 +74,7 @@ export default async function ResumenPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <AssistantToggle on={business.assistantOn} disabled={!isAdmin} />
+              <AssistantToggle on={business.assistantOn} disabled={!canConfigure} />
               <div className="text-muted-foreground space-y-1.5 text-sm">
                 <p className="flex items-center gap-2">
                   <Bot className="h-4 w-4" /> Asistente: {business.behavior?.assistantName ?? "sin nombre"}
@@ -182,13 +185,13 @@ export default async function ResumenPage() {
           <CardHeader>
             <CardTitle>Sin negocio todavía</CardTitle>
             <CardDescription>
-              {isAdmin
+              {canConfigure
                 ? "Crea el negocio desde Conocimiento para empezar a configurar el asistente."
                 : "Pide al administrador que cree el negocio."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isAdmin ? (
+            {canConfigure ? (
               <Link
                 href="/conocimiento"
                 className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-8 items-center justify-center rounded-lg px-3 text-sm font-medium"

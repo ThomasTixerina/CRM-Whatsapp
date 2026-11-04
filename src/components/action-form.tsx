@@ -10,6 +10,7 @@ export type ActionState = {
   error?: string;
   message?: string;
   temp?: string;
+  link?: string;
   proposal?: string;
 };
 
@@ -72,6 +73,14 @@ export function ActionForm({
         <div className="bg-secondary text-secondary-foreground mt-3 rounded-lg border px-3 py-2 text-sm">
           Contraseña temporal (solo se muestra una vez):{" "}
           <code className="bg-background/60 rounded px-1.5 py-0.5 font-mono select-all">{state.temp}</code>
+        </div>
+      ) : null}
+      {state.link ? (
+        <div className="bg-secondary text-secondary-foreground mt-3 rounded-lg border px-3 py-2 text-sm">
+          Enlace de invitación (solo se muestra una vez; cópialo y envíalo por WhatsApp o correo):
+          <code className="bg-background/60 mt-2 block rounded px-2 py-1 font-mono text-xs break-all select-all">
+            {state.link}
+          </code>
         </div>
       ) : null}
       <div className="mt-4 flex items-center gap-3">

@@ -1,12 +1,18 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { requireUser } from "@/server/auth";
 
-// Un negocio por instalación (condición fija). Esta función lo devuelve o
-// señala cómo arreglar la instalación.
+// Un negocio por instalación (condición fija). El negocio activo sale de la
+// membresía de la sesión; ya no de un `findFirst` global. Cuando exista
+// multi-clínica, solo cambiará de dónde sale la membresía activa.
 export async function requireBusiness() {
-  const business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
+  const user = await requireUser();
+  if (!user.membership) {
+    throw new Error("Tu cuenta no tiene acceso a ningún negocio. Pide una invitación al administrador.");
+  }
+  const business = await prisma.business.findUnique({ where: { id: user.membership.businessId } });
   if (!business) {
-    throw new Error("No hay ningún negocio todavía. Créalo en Ajustes → Negocio.");
+    throw new Error("El negocio de tu membresía ya no existe. Habla con el administrador.");
   }
   return business;
 }

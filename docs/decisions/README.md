@@ -12,3 +12,4 @@
 | [0008](0008-agency-admin-via-seed.md) | Usuario admin de la agencia creado por el seed | Accepted | 2026-10-27 |
 | [0009](0009-calendar-read-blocking-write-best-effort.md) | Calendar: lectura bloqueante, escritura best-effort idempotente | Accepted | 2026-10-31 |
 | [0010](0010-baileys-inside-worker.md) | Baileys dentro del worker con puente de emisor | Accepted | 2026-11-02 |
+| [0011](0011-identity-memberships-and-approval.md) | Identidad por membresías, Google opcional y registro con aprobación | Accepted | 2026-11-04 |

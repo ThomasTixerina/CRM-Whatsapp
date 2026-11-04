@@ -4,13 +4,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { fEnum, fStr } from "@/lib/form";
 import { clearAvatar, storeAsset } from "@/server/assets";
-import { requireAdmin } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { requireBehavior, requireBusiness } from "@/server/business";
-import {
-  createUserByAdmin,
-  deleteUserByAdmin,
-  resetUserPasswordByAdmin,
-} from "@/server/auth";
 import { compatibleModels, importCompatibleModels } from "@/server/openrouter";
 import type { FormState } from "./behavior";
 
@@ -19,7 +14,7 @@ import type { FormState } from "./behavior";
 // ---------------------------------------------------------------------------
 
 export async function toggleAssistantAction(_prev: FormState): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const on = !business.assistantOn;
@@ -48,7 +43,7 @@ const MX_ZONES = [
 ] as const;
 
 export async function saveGeneralAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireAdmin();
+  const user = await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const name = fStr(formData, "name");
@@ -74,7 +69,7 @@ export async function saveGeneralAction(_prev: FormState, formData: FormData): P
 }
 
 export async function saveModelAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const model = fStr(formData, "aiModel");
@@ -91,7 +86,7 @@ export async function saveModelAction(_prev: FormState, formData: FormData): Pro
 }
 
 export async function refreshModelsAction(_prev: FormState): Promise<FormState & { count?: number }> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const result = await importCompatibleModels();
     if (!result.ok) return { error: result.error ?? "No se pudo actualizar la lista" };
@@ -103,7 +98,7 @@ export async function refreshModelsAction(_prev: FormState): Promise<FormState &
 }
 
 export async function saveAgencyAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const name = fStr(formData, "agencyName") || "Atiende";
     await prisma.agencySettings.upsert({
@@ -132,7 +127,7 @@ export async function saveAgencyAction(_prev: FormState, formData: FormData): Pr
 }
 
 export async function removeLogoAction(_prev: FormState): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const settings = await prisma.agencySettings.findUnique({ where: { id: "main" }, include: { logoAsset: { select: { id: true } } } });
     if (settings?.logoAsset?.id) {
@@ -152,48 +147,8 @@ async function clearAssetSafe(assetId: string): Promise<void> {
   await prisma.asset.delete({ where: { id: assetId } }).catch(() => {});
 }
 
-export async function createUserAction(_prev: FormState, formData: FormData): Promise<FormState & { temp?: string }> {
-  await requireAdmin();
-  const result = await createUserByAdmin({
-    email: fStr(formData, "email"),
-    name: fStr(formData, "name"),
-    role: fEnum(formData, "role", ["ADMIN", "MEMBER"] as const, "MEMBER"),
-  });
-  if (!result.ok) return { error: result.error };
-  revalidatePath("/ajustes");
-  return { ok: true, temp: result.temp, message: "Usuario creado. Guarda la contraseña temporal." };
-}
-
-export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState & { temp?: string }> {
-  await requireAdmin();
-  const id = fStr(formData, "userId");
-  const result = await resetUserPasswordByAdmin(id);
-  if (!result.ok) return { error: result.error };
-  revalidatePath("/ajustes");
-  return { ok: true, temp: result.temp, message: "Contraseña reseteada. Guarda la temporal." };
-}
-
-export async function deleteUserIdAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
-  const id = fStr(formData, "userId");
-  const result = await deleteUserByAdmin(id, admin.id);
-  if (!result.ok) return { error: result.error };
-  revalidatePath("/ajustes");
-  return { ok: true, message: "Usuario eliminado." };
-}
-
-export async function toggleMustChangeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
-  const id = fStr(formData, "userId");
-  const user = await prisma.user.findUnique({ where: { id } });
-  if (!user) return { error: "Usuario no encontrado." };
-  await prisma.user.update({ where: { id }, data: { mustChangePassword: !user.mustChangePassword } });
-  revalidatePath("/ajustes");
-  return { ok: true, message: user.mustChangePassword ? "Ya no se pedirá cambio." : "Se pedirá cambio de contraseña." };
-}
-
 export async function clearAvatarAdminAction(_prev: FormState): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const { behavior } = await requireBehavior();
     if (behavior.avatarAssetId) {

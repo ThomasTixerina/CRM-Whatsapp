@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { appUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
-import { requireUser } from "@/server/auth";
+import { hasCapability } from "@/lib/permissions";
+import { requireCapability } from "@/server/auth";
 import { requireBusiness } from "@/server/business";
 import { activeProviderId } from "@/server/channels/provider";
 import { readBaileysStatus } from "@/server/channels/baileys-status";
@@ -39,9 +40,9 @@ const DELIVERY_VARIANT: Record<
 };
 
 export default async function CanalesPage() {
-  const user = await requireUser();
+  const user = await requireCapability("config:view");
   const business = await requireBusiness();
-  const isAdmin = user.role === "ADMIN";
+  const canWrite = hasCapability(user.role, "channels:write");
   const keySource = await yCloudApiKeySource(business.id);
   const webhookUrl = appUrl("/api/webhooks/ycloud").toString();
 
@@ -115,7 +116,7 @@ export default async function CanalesPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isAdmin ? (
+            {canWrite ? (
               <ActionForm action={saveWhatsAppChannelAction} submitLabel="Guardar canal">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -242,7 +243,7 @@ export default async function CanalesPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isAdmin && !isBaileys ? (
+            {canWrite && !isBaileys ? (
               <ActionForm
                 action={sendTestWhatsAppAction}
                 submitLabel="Enviar prueba"

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { fStr } from "@/lib/form";
-import { requireAdmin } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { requireBusiness } from "@/server/business";
 import { ImportProposal, proposeFromWeb, ssrfSafeUrl } from "@/server/openrouter";
 import type { FormState } from "./behavior";
@@ -13,7 +13,7 @@ import type { FormState } from "./behavior";
 // ---------------------------------------------------------------------------
 
 export async function saveBusinessInfoAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const name = fStr(formData, "name");
@@ -41,23 +41,6 @@ export async function saveBusinessInfoAction(_prev: FormState, formData: FormDat
   }
 }
 
-export async function createBusinessAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
-  try {
-    const existing = await prisma.business.findFirst();
-    if (existing) return { error: "Ya existe un negocio en esta instalación." };
-    const name = fStr(formData, "name");
-    if (!name) return { error: "Escribe el nombre del negocio." };
-    await prisma.business.create({ data: { name, focus: String(formData.get("focus") ?? "") } });
-    await prisma.agencySettings.upsert({ where: { id: "main" }, create: {}, update: {} });
-    revalidatePath("/ajustes");
-    revalidatePath("/resumen");
-    return { ok: true, message: `Negocio «${name}» creado. Configúralo en Comportamiento y Conocimiento.` };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "No se pudo crear" };
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Servicios
 // ---------------------------------------------------------------------------
@@ -77,7 +60,7 @@ async function serviceInput(formData: FormData) {
 }
 
 export async function serviceCreateAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const data = await serviceInput(formData);
@@ -92,7 +75,7 @@ export async function serviceCreateAction(_prev: FormState, formData: FormData):
 }
 
 export async function serviceUpdateAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const id = fStr(formData, "serviceId");
     const data = await serviceInput(formData);
@@ -106,7 +89,7 @@ export async function serviceUpdateAction(_prev: FormState, formData: FormData):
 }
 
 export async function serviceDeleteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const id = fStr(formData, "serviceId");
     if (!id) return { error: "Falta el servicio a eliminar." };
@@ -123,7 +106,7 @@ export async function serviceDeleteAction(_prev: FormState, formData: FormData):
 // ---------------------------------------------------------------------------
 
 export async function faqCreateAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const question = fStr(formData, "question");
@@ -139,7 +122,7 @@ export async function faqCreateAction(_prev: FormState, formData: FormData): Pro
 }
 
 export async function faqUpdateAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const id = fStr(formData, "faqId");
     if (!id) return { error: "Falta la pregunta a editar." };
@@ -155,7 +138,7 @@ export async function faqUpdateAction(_prev: FormState, formData: FormData): Pro
 }
 
 export async function faqDeleteAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const id = fStr(formData, "faqId");
     if (!id) return { error: "Falta la pregunta a eliminar." };
@@ -172,7 +155,7 @@ export async function faqDeleteAction(_prev: FormState, formData: FormData): Pro
 // ---------------------------------------------------------------------------
 
 export async function importFromWebAction(_prev: FormState, formData: FormData): Promise<FormState & { proposal?: string }> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const rawUrl = fStr(formData, "url");
     if (!rawUrl) return { error: "Pega la URL del sitio." };
@@ -187,7 +170,7 @@ export async function importFromWebAction(_prev: FormState, formData: FormData):
 }
 
 export async function saveImportedAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const business = await requireBusiness();
     const raw = fStr(formData, "proposal");

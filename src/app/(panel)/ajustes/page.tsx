@@ -1,21 +1,19 @@
+import Link from "next/link";
 import { keyStatus } from "@/server/openrouter";
 import { compatibleModels } from "@/server/openrouter";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
+import { requireBusiness } from "@/server/business";
 import { ActionForm } from "@/components/action-form";
 import { ModelPicker } from "@/components/model-picker";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { createBusinessAction } from "@/server/actions/knowledge";
 import {
-  createUserAction,
-  deleteUserIdAction,
   refreshModelsAction,
   removeLogoAction,
-  resetPasswordAction,
   saveAgencyAction,
   saveGeneralAction,
 } from "@/server/actions/settings";
@@ -35,10 +33,9 @@ const ZONES: Array<{ value: string; label: string }> = [
 ];
 
 export default async function AjustesPage() {
-  const user = await requireAdmin();
-  const business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
+  await requireCapability("config:view");
+  const business = await requireBusiness();
   const settings = await prisma.agencySettings.findUnique({ where: { id: "main" } });
-  const users = await prisma.user.findMany({ orderBy: [{ role: "desc" }, { email: "asc" }] });
   const [models, key] = await Promise.all([compatibleModels(), keyStatus()]);
   const agencyName = settings?.agencyName ?? "Atiende";
 
@@ -49,24 +46,7 @@ export default async function AjustesPage() {
         <p className="page-sub">Configuración general de la instalación y del asistente.</p>
       </header>
 
-      {!business ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Crea el negocio primero</CardTitle>
-            <CardDescription>Un negocio por instalación; después puedes volver a las demás secciones.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ActionForm action={createBusinessAction} submitLabel="Crear negocio" className="max-w-md space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-name">Nombre del negocio</Label>
-                <Input id="new-name" name="name" placeholder="Clínica Dental Lumen" required />
-              </div>
-            </ActionForm>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {/* ---------------------------- General ---------------------------- */}
+      {/* ---------------------------- General ---------------------------- */}
           <Card>
             <CardHeader>
               <CardTitle>General</CardTitle>
@@ -208,99 +188,19 @@ export default async function AjustesPage() {
               ) : null}
             </CardContent>
           </Card>
-        </>
-      )}
 
       {/* ---------------------------- Usuarios ---------------------------- */}
       <Card>
         <CardHeader>
-          <CardTitle>Usuarios</CardTitle>
+          <CardTitle>Usuarios y permisos</CardTitle>
           <CardDescription>
-            Perfiles con acceso al panel. Los miembros nuevos entran con una contraseña temporal.
+            Miembros, invitaciones y solicitudes de acceso. Cada persona tiene un rol dentro del negocio.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Usuario</TableHead>
-                  <TableHead className="hidden sm:table-cell">Rol</TableHead>
-                  <TableHead className="hidden md:table-cell">Estado</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <p className="text-sm font-medium">{u.name || u.email}</p>
-                      <p className="text-muted-foreground text-xs">{u.email}</p>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>
-                        {u.role === "ADMIN" ? "Administrador" : "Miembro"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {u.id === user.id ? (
-                        <Badge variant="outline">Tú</Badge>
-                      ) : u.mustChangePassword ? (
-                        <Badge variant="outline">Contraseña temporal</Badge>
-                      ) : (
-                        <Badge variant="secondary">Activo</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <ActionForm
-                          action={resetPasswordAction}
-                          submitLabel="Resetear"
-                          variant="ghost"
-                          buttonSize="sm"
-                          layout="inline"
-                        >
-                          <input type="hidden" name="userId" value={u.id} />
-                        </ActionForm>
-                        <ActionForm
-                          action={deleteUserIdAction}
-                          submitLabel="Eliminar"
-                          variant="ghost"
-                          buttonSize="sm"
-                          layout="inline"
-                        >
-                          <input type="hidden" name="userId" value={u.id} />
-                        </ActionForm>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="rounded-lg border border-dashed p-3">
-            <p className="text-muted-foreground mb-3 text-sm">Agregar un usuario:</p>
-            <ActionForm action={createUserAction} submitLabel="Crear usuario" buttonSize="sm">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label htmlFor="u-email">Correo</Label>
-                  <Input id="u-email" name="email" type="email" placeholder="nomina@negocio.mx" required />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="u-name">Nombre</Label>
-                  <Input id="u-name" name="name" placeholder="Nombre de pila" />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="u-role">Rol</Label>
-                  <select id="u-role" name="role" defaultValue="MEMBER" className={selectCls}>
-                    <option value="MEMBER">Miembro (solo operación)</option>
-                    <option value="ADMIN">Administrador</option>
-                  </select>
-                </div>
-              </div>
-            </ActionForm>
-          </div>
+        <CardContent>
+          <Link href="/ajustes/usuarios" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Administrar usuarios
+          </Link>
         </CardContent>
       </Card>
     </div>

@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { getSessionUser } from "@/server/auth";
+import { hasCapability } from "@/lib/permissions";
 import { readBaileysStatus } from "@/server/channels/baileys-status";
 
 // Estado del canal de pruebas para el panel. El socket vive en el worker; aquí
@@ -18,7 +19,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(): Promise<Response> {
   const user = await getSessionUser();
   if (!user) return new Response("unauthorized", { status: 401 });
-  if (user.role !== "ADMIN") return new Response("forbidden", { status: 403 });
+  if (!hasCapability(user.role, "channels:write")) return new Response("forbidden", { status: 403 });
 
   const status = await readBaileysStatus();
   if (!status) {

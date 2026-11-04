@@ -51,3 +51,4 @@ añade al mismo paso de arranque.
 ## Related Decisions
 
 - [0003](0003-own-opaque-scrypt-sessions.md) — autenticación propia con sesiones opacas y scrypt.
+- [0011](0011-identity-memberships-and-approval.md) — el rol global se sustituye por membresías por negocio; el seed asigna `OWNER`.

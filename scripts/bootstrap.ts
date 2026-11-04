@@ -12,15 +12,14 @@ async function main() {
   const password = process.env.ADMIN_PASSWORD;
   const seedDemo = (process.env.SEED_DEMO ?? "false").toLowerCase() === "true";
 
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
+  let admin = await prisma.user.findUnique({ where: { email } });
+  if (admin) {
     console.log(`[bootstrap] administrador ya existe: ${email}`);
   } else if (password) {
-    await prisma.user.create({
+    admin = await prisma.user.create({
       data: {
         email,
         name: "Administrador",
-        role: "ADMIN",
         passwordHash: hashPassword(password),
         mustChangePassword: false,
       },
@@ -30,11 +29,10 @@ async function main() {
     // Opción A con salvaguardas: admin por defecto con contraseña temporal
     // generada en el momento y cambio obligatorio en el primer login.
     const temp = temporaryPassword();
-    await prisma.user.create({
+    admin = await prisma.user.create({
       data: {
         email,
         name: "Administrador",
-        role: "ADMIN",
         passwordHash: hashPassword(temp),
         mustChangePassword: true,
       },
@@ -45,16 +43,33 @@ async function main() {
     console.log(`[bootstrap] el admin deberá cambiarla en el primer login.`);
   }
 
-  if (seedDemo) {
-    const hasBusiness = await prisma.business.findFirst();
-    if (hasBusiness) {
-      console.log("[bootstrap] ya existe negocio; SEED_DEMO no repite datos");
-    } else {
-      await seedLumen();
-      console.log("[bootstrap] datos de demostración cargados: Clínica Dental Lumen");
-    }
-  } else if (!(await prisma.business.findFirst())) {
-    console.log("[bootstrap] instalación sin negocio (configúralo en Ajustes)");
+  if (seedDemo && !(await prisma.business.findFirst())) {
+    await seedLumen();
+    console.log("[bootstrap] datos de demostración cargados: Clínica Dental Lumen");
+  } else if (seedDemo) {
+    console.log("[bootstrap] ya existe negocio; SEED_DEMO no repite datos");
+  }
+
+  // Una instalación siempre necesita un negocio: sin él no hay membresía y el
+  // admin no podría entrar a configurarlo.
+  let business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
+  if (!business) {
+    business = await prisma.business.create({
+      data: { name: "Mi negocio", focus: "" },
+    });
+    console.log("[bootstrap] negocio inicial creado; edítalo en Ajustes → General");
+  }
+
+  // El administrador del seed es propietario del negocio más antiguo. Es un
+  // upsert condicional: si ya tiene membresía no se le cambia el rol.
+  const membership = await prisma.membership.findUnique({
+    where: { userId_businessId: { userId: admin.id, businessId: business.id } },
+  });
+  if (!membership) {
+    await prisma.membership.create({
+      data: { userId: admin.id, businessId: business.id, role: "OWNER" },
+    });
+    console.log(`[bootstrap] ${email} es propietario de «${business.name}»`);
   }
 }
 

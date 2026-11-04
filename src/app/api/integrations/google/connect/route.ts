@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { appUrl } from "@/lib/app-url";
 import { encryptSecret, isEncryptionKeySet } from "@/lib/crypto";
 import { getSessionUser } from "@/server/auth";
+import { hasCapability } from "@/lib/permissions";
 import { buildAuthUrl, generateCodeVerifier, generateState, isGoogleConfigured } from "@/server/integrations/google/oauth";
 
 const STATE_COOKIE = "atiende_google_oauth";
@@ -13,7 +14,7 @@ const STATE_COOKIE = "atiende_google_oauth";
 export async function GET(): Promise<Response> {
   const user = await getSessionUser();
   if (!user) return NextResponse.redirect(appUrl("/login"));
-  if (user.role !== "ADMIN") return NextResponse.redirect(appUrl("/resumen"));
+  if (!hasCapability(user.role, "integrations:write")) return NextResponse.redirect(appUrl("/resumen"));
 
   const business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
   if (!business) return new Response("sin negocio", { status: 503 });

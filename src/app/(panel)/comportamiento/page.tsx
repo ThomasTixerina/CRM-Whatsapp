@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { removeAvatarAction, saveBehaviorAction } from "@/server/actions/behavior";
+import { requireCapability } from "@/server/auth";
 import { requireBehavior, listHours } from "@/server/business";
 
 const selectCls =
@@ -14,6 +15,7 @@ const selectCls =
 const checkCls = "h-4 w-4 accent-[var(--primary)]";
 
 export default async function ComportamientoPage() {
+  await requireCapability("config:view");
   const { business, behavior } = await requireBehavior();
   const hourRows = (await listHours(business.id)).map((h) => ({
     day: h.day,

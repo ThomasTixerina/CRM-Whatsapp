@@ -374,6 +374,7 @@ alertas de salud (opcional).
 | 3 | Agenda de dos pasos y Calendar (ADR-0004, ADR-0009) | Cerrada con comentarios |
 | 4 | YCloud y entrega real: cola de salida, ventana 24 h, plantillas, recordatorios, Canales | Cerrada con comentarios (2026-11-02) |
 | 4B | Canal de pruebas Baileys: socket en el worker, sesión cifrada, QR en panel, borrado de sesión | Implementada en local; pendiente emparejar un chip |
+| Cierre 1 | Identidad: membresías por negocio, Google opcional, registro con aprobación, usuarios y permisos (ADR-0011) | Cerrada (2026-11-04) |
 
 Verificación de cierre de Fase 4: lint y typecheck limpios, 90 pruebas en 14
 archivos, `next build` en verde. Prueba de humo de Canales sobre el servidor
@@ -384,6 +385,37 @@ HTTP ≥ 400, ningún error de consola.
 Fuera de alcance por decisión de la fase: Baileys, Gmail, Sheets, Slack y Stripe
 quedan para 4B/4C. La verificación de un envío real por YCloud queda pendiente
 de credenciales y de un destinatario con ventana de 24 h abierta.
+
+### Cierre 1 — identidad y permisos
+
+Implementado:
+
+- `Membership(userId, businessId, role)` con `OWNER`/`ADMIN`/`AGENT`/`VIEWER`;
+  `User.role` eliminado y backfill `ADMIN → OWNER`, `MEMBER → AGENT` sobre el
+  negocio más antiguo.
+- Matriz de capacidades en `src/lib/permissions.ts`; los guards de páginas,
+  server actions y rutas usan `requireCapability`, no el rol crudo.
+- Registro `REGISTRATION_MODE=invite|approval|open` (por defecto `approval`):
+  una sesión sin membresía no ve datos y cae en `/solicitar-acceso`.
+- Invitaciones de un solo uso (7 días, hash SHA-256, enlace copiable una vez) y
+  solicitudes de acceso con aprobación/rechazo y auditoría en `Activity`.
+- Google Identidad opcional con cliente OAuth propio (`GOOGLE_AUTH_*`, scopes
+  `openid email profile`) y PKCE/nonce/`email_verified` verificados contra el
+  JWKS de Google. La contraseña sigue siendo el respaldo permanente.
+- Panel `/ajustes/usuarios`: miembros, cambio de rol, desactivación, reseteo de
+  contraseña, invitaciones y solicitudes pendientes.
+
+Verificación: typecheck y lint limpios, 149 pruebas en 19 archivos (38 nuevas:
+matriz de permisos, id_token OIDC con JWKS local, expiración y un solo uso de
+invitaciones). Migración aplicada en la base de desarrollo y backfill
+comprobado (admin del seed como `OWNER` de Clínica Dental Lumen). Prueba manual
+en navegador: login con contraseña, cuenta pendiente aislada, aprobación,
+agente limitado a Resumen/Conversaciones/Actividad, enlace de invitación de un
+solo uso, desactivación con bloqueo de login y alta con contraseña temporal con
+cambio obligatorio.
+
+Pendiente: crear los dos clientes OAuth en Google Cloud Console y configurar
+`GOOGLE_AUTH_*` para probar el login con Google de extremo a extremo.
 
 ### Deuda menor registrada al cierre
 

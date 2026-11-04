@@ -3,7 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/server/auth";
+import { hasCapability } from "@/lib/permissions";
+import { requireCapability } from "@/server/auth";
+import { requireBusiness } from "@/server/business";
 import { isGoogleConfigured } from "@/server/integrations/google/oauth";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +44,11 @@ export default async function IntegracionesPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const params = await searchParams;
-  const user = await requireUser();
-  const business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
-  const account = business
-    ? await prisma.oauthAccount.findUnique({ where: { businessId: business.id } })
-    : null;
+  const user = await requireCapability("config:view");
+  const business = await requireBusiness();
+  const account = await prisma.oauthAccount.findUnique({ where: { businessId: business.id } });
   const googleConfigured = isGoogleConfigured();
-  const isAdmin = user.role === "ADMIN";
+  const canWrite = hasCapability(user.role, "integrations:write");
 
   return (
     <div className="space-y-6">
@@ -92,7 +92,7 @@ export default async function IntegracionesPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!isAdmin ? (
+            {!canWrite ? (
               <p className="text-muted-foreground text-xs">
                 Solo el administrador de la agencia puede conectar o desconectar integraciones.
               </p>

@@ -1,6 +1,7 @@
 import { fmtMoney } from "@/lib/format";
-import { createBusinessAction, faqCreateAction, faqDeleteAction, faqUpdateAction, saveBusinessInfoAction, serviceCreateAction, serviceDeleteAction, serviceUpdateAction } from "@/server/actions/knowledge";
-import { requireAdmin } from "@/server/auth";
+import { faqCreateAction, faqDeleteAction, faqUpdateAction, saveBusinessInfoAction, serviceCreateAction, serviceDeleteAction, serviceUpdateAction } from "@/server/actions/knowledge";
+import { requireCapability } from "@/server/auth";
+import { requireBusiness } from "@/server/business";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,44 +16,8 @@ const selectCls =
 const checkCls = "h-4 w-4 accent-[var(--primary)]";
 
 export default async function ConocimientoPage() {
-  await requireAdmin();
-  const business = await prisma.business.findFirst({ orderBy: { createdAt: "asc" } });
-
-  if (!business) {
-    return (
-      <div className="mx-auto max-w-xl space-y-6">
-        <header>
-          <h1 className="page-title">Conocimiento</h1>
-          <p className="page-sub">Primero crea el negocio; después llenas su conocimiento aquí.</p>
-        </header>
-        <Card>
-          <CardHeader>
-            <CardTitle>Crea el negocio</CardTitle>
-            <CardDescription>Esta instalación atiende un solo negocio.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ActionForm action={createBusinessAction} submitLabel="Crear negocio">
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="name">Nombre del negocio</Label>
-                  <Input id="name" name="name" placeholder="Clínica Dental Lumen" required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="focus">De qué se trata (dos o tres frases)</Label>
-                  <Textarea
-                    id="focus"
-                    name="focus"
-                    rows={3}
-                    placeholder="Clínica dental con atención por cita en la colonia Roma, CDMX."
-                  />
-                </div>
-              </div>
-            </ActionForm>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  await requireCapability("config:view");
+  const business = await requireBusiness();
 
   const [services, faqs] = await Promise.all([
     prisma.service.findMany({ where: { businessId: business.id }, orderBy: [{ active: "desc" }, { name: "asc" }] }),

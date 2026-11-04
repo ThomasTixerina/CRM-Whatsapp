@@ -2,12 +2,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { buildSystemPrompt } from "@/server/prompt";
+import { requireCapability } from "@/server/auth";
 import { requireBehavior, listHours } from "@/server/business";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { initCap } from "@/lib/format";
 
 export default async function PromptPage() {
+  await requireCapability("config:view");
   const { business, behavior } = await requireBehavior();
   const [hours, services, faqs] = await Promise.all([
     listHours(business.id),

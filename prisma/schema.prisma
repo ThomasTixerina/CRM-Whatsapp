@@ -15,11 +15,6 @@ datasource db {
 // Núcleo
 // ---------------------------------------------------------------------------
 
-enum Role {
-  ADMIN
-  MEMBER
-}
-
 model AgencySettings {
   id          String   @id @default("main")
   agencyName  String   @default("Atiende")
@@ -79,6 +74,9 @@ model Business {
   scheduledTasks     SchedulerTask[]
   oauthAccount       OauthAccount?
   integrationSecrets IntegrationSecret[]
+  memberships        Membership[]
+  invitations        Invitation[]
+  accessRequests     AccessRequest[]
 }
 
 // ---------------------------------------------------------------------------
@@ -197,17 +195,38 @@ model Faq {
 // Usuarios y sesiones (ADR-0003)
 // ---------------------------------------------------------------------------
 
-model User {
-  id                 String   @id @default(cuid())
-  email              String   @unique
-  name               String   @default("")
-  role               Role     @default(MEMBER)
-  passwordHash       String
-  mustChangePassword Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+/// El rol ya no vive en el usuario: es una propiedad de la relación con el
+/// negocio. Una persona puede ser OWNER de una clínica y VIEWER de otra sin
+/// duplicar cuentas.
+enum MembershipRole {
+  OWNER
+  ADMIN
+  AGENT
+  VIEWER
+}
 
-  sessions Session[]
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String    @default("")
+  /// Identificador estable de Google (claim `sub`). Null si la cuenta nunca
+  /// inició sesión con Google.
+  googleSub          String?   @unique
+  /// Momento en que Google confirmó el correo (claim `email_verified`).
+  emailVerifiedAt    DateTime?
+  /// Desactivar un usuario corta sus sesiones y bloquea todo acceso sin
+  /// borrar su historial.
+  isActive           Boolean   @default(true)
+  /// Nullable: las cuentas creadas solo con Google no tienen contraseña.
+  passwordHash       String?
+  mustChangePassword Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions       Session[]
+  memberships    Membership[]
+  invitations    Invitation[]    @relation("InvitedBy")
+  reviewedAccess AccessRequest[] @relation("ReviewedBy")
 }
 
 model Session {
@@ -221,6 +240,70 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Vínculo entre una persona y un negocio, con su rol y capacidades.
+model Membership {
+  id         String         @id @default(cuid())
+  userId     String
+  businessId String
+  role       MembershipRole @default(AGENT)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, businessId])
+  @@index([businessId, role])
+}
+
+/// Invitación de un solo uso. Se guarda el hash del token, nunca el token.
+/// Sin infraestructura de correo, el admin copia el enlace y lo envía a mano.
+model Invitation {
+  id          String         @id @default(cuid())
+  businessId  String
+  email       String
+  role        MembershipRole
+  tokenHash   String         @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  invitedById String
+  createdAt   DateTime       @default(now())
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invitedBy User     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([businessId, email])
+  @@index([email, acceptedAt])
+}
+
+/// Solicitud de acceso de una persona que ya probó su identidad con Google
+/// pero todavía no tiene membresía. El admin la aprueba o la rechaza.
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model AccessRequest {
+  id           String              @id @default(cuid())
+  email        String
+  name         String              @default("")
+  googleSub    String?
+  message      String              @default("") @db.Text
+  businessId   String?
+  status       AccessRequestStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime            @default(now())
+
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  reviewedBy User?     @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([email, status])
 }
 
 // ---------------------------------------------------------------------------
@@ -447,6 +530,16 @@ enum ActivityKind {
   APPOINTMENT_CONFIRMED
   CONTACT_DELETED
   SIMULATED
+  ACCESS_REQUESTED
+  ACCESS_APPROVED
+  ACCESS_REJECTED
+  INVITATION_CREATED
+  INVITATION_ACCEPTED
+  INVITATION_REVOKED
+  MEMBERSHIP_CREATED
+  MEMBERSHIP_ROLE_CHANGED
+  MEMBERSHIP_REVOKED
+  MEMBERSHIP_DEACTIVATED
   OTHER
 }
 

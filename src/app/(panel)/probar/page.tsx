@@ -1,12 +1,16 @@
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, PhoneFrame } from "@/components/phone-frame";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function ProbarPage() {
-  await requireUser();
-  const behavior = await prisma.assistantBehavior.findFirst({ include: { avatarAsset: true } });
+  const user = await requireCapability("config:view");
+  const business = await prisma.business.findUnique({
+    where: { id: user.membership!.businessId },
+    include: { behavior: { include: { avatarAsset: true } } },
+  });
+  const behavior = business?.behavior;
   const name = behavior?.assistantName ?? "Asistente";
 
   return (

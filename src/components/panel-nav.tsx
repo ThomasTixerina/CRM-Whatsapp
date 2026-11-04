@@ -12,26 +12,44 @@ import {
   Radio,
   ScrollText,
   Settings,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
+type Item = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  configOnly?: boolean;
+  usersOnly?: boolean;
+};
 
 const items: Item[] = [
   { href: "/resumen", label: "Resumen", icon: Gauge },
-  { href: "/comportamiento", label: "Comportamiento", icon: Bot },
-  { href: "/conocimiento", label: "Conocimiento", icon: BookOpen },
-  { href: "/integraciones", label: "Integraciones", icon: Blocks },
-  { href: "/canales", label: "Canales", icon: Radio },
-  { href: "/probar", label: "Probar", icon: FlaskConical },
+  { href: "/comportamiento", label: "Comportamiento", icon: Bot, configOnly: true },
+  { href: "/conocimiento", label: "Conocimiento", icon: BookOpen, configOnly: true },
+  { href: "/integraciones", label: "Integraciones", icon: Blocks, configOnly: true },
+  { href: "/canales", label: "Canales", icon: Radio, configOnly: true },
+  { href: "/probar", label: "Probar", icon: FlaskConical, configOnly: true },
   { href: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
   { href: "/actividad", label: "Actividad", icon: ScrollText },
-  { href: "/ajustes", label: "Ajustes", icon: Settings },
+  { href: "/ajustes", label: "Ajustes", icon: Settings, configOnly: true },
+  { href: "/ajustes/usuarios", label: "Usuarios", icon: Users, usersOnly: true },
 ];
 
-export function PanelNav({ isAdmin }: { isAdmin: boolean }) {
+export function PanelNav({
+  canViewConfig,
+  canManageUsers,
+}: {
+  canViewConfig: boolean;
+  canManageUsers: boolean;
+}) {
   const pathname = usePathname();
-  const visible = items.filter((i) => i.href !== "/ajustes" || isAdmin);
+  const visible = items.filter((item) => {
+    if (item.configOnly && !canViewConfig) return false;
+    if (item.usersOnly && !canManageUsers) return false;
+    return true;
+  });
 
   return (
     <nav className="flex flex-col gap-0.5 px-3">

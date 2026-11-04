@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { fBool, fEnum, fStr } from "@/lib/form";
 import { DAY_NAMES, parseHHMM } from "@/lib/format";
 import { storeAsset } from "@/server/assets";
-import { requireAdmin } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { requireBehavior } from "@/server/business";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -55,7 +55,7 @@ function parseHoursJson(raw: string): Array<{ day: number; openMinutes: number; 
 }
 
 export async function saveBehaviorAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const { business, behavior } = await requireBehavior();
 
@@ -114,7 +114,7 @@ export async function saveBehaviorAction(_prev: FormState, formData: FormData): 
 }
 
 export async function removeAvatarAction(_prev: FormState): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("config:write");
   try {
     const { behavior } = await requireBehavior();
     if (!behavior.avatarAssetId) return { ok: true };

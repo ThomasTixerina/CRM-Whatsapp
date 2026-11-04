@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { rm } from "node:fs/promises";
 import { prisma } from "@/lib/db";
 import { fBool, fEnum, fStr } from "@/lib/form";
-import { requireAdmin } from "@/server/auth";
+import { requireCapability } from "@/server/auth";
 import { requireBusiness } from "@/server/business";
 import {
   clearYCloudApiKey,
@@ -30,7 +30,7 @@ export async function saveWhatsAppChannelAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("channels:write");
   try {
     const business = await requireBusiness();
     const whatsappNumber = fStr(formData, "whatsappNumber");
@@ -83,7 +83,7 @@ export async function sendTestWhatsAppAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("channels:write");
   try {
     const business = await requireBusiness();
     const to = fStr(formData, "to");
@@ -110,7 +110,7 @@ export async function sendTestWhatsAppAction(
 // en la siguiente conexión. Con el socket conectado no se permite: el worker
 // volvería a escribir las credenciales en el siguiente evento.
 export async function resetBaileysSessionAction(): Promise<FormState> {
-  await requireAdmin();
+  await requireCapability("channels:write");
   if (activeProviderId() !== "baileys") {
     return { error: "El canal Baileys no está activo en esta instalación." };
   }
