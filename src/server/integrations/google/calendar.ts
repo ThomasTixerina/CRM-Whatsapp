@@ -255,6 +255,83 @@ export async function syncAppointmentToCalendar(appointmentId: string): Promise<
   return result;
 }
 
+/**
+ * Mueve el evento de una cita a su nuevo horario. Si la cita todavía no tiene
+ * evento (p. ej. se confirmó sin Calendar), lo crea. Igual que el alta, es
+ * best-effort: la cita local ya quedó reprogramada y un reintento vuelve a
+ * sincronizar.
+ */
+export async function updateAppointmentEventTime(
+  appointmentId: string,
+): Promise<CalendarSyncResult> {
+  const appointment = await prisma.appointment.findUnique({
+    where: { id: appointmentId },
+    include: {
+      business: { select: { id: true, name: true, timezone: true, safeMode: true } },
+      contact: { select: { name: true, phone: true } },
+      service: { select: { name: true } },
+    },
+  });
+  if (!appointment) return { ok: false, error: "Cita no encontrada." };
+  if (appointment.business.safeMode) {
+    return { ok: false, error: "Modo seguro activo: no se escribe en Calendar.", skipped: true };
+  }
+  if (!appointment.googleEventId) {
+    return syncAppointmentToCalendar(appointmentId);
+  }
+
+  const token = await loadAccessToken(appointment.businessId);
+  if (!token.ok) return { ok: false, error: token.error, skipped: true };
+
+  const contactLine = [appointment.contact?.name, appointment.contact?.phone]
+    .filter(Boolean)
+    .join(" · ");
+  const description = [
+    contactLine ? `Cliente: ${contactLine}` : "",
+    appointment.service?.name ? `Servicio: ${appointment.service.name}` : "",
+    "Reservado por atiende.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const url =
+    `${CALENDAR_API}/calendars/${encodeURIComponent(CALENDAR_ID)}/events/` +
+    `${encodeURIComponent(appointment.googleEventId)}?sendUpdates=none`;
+  const req = await googleRequest(
+    url,
+    {
+      method: "PATCH",
+      headers: authHeaders(token.accessToken, { "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        summary: appointment.service?.name
+          ? `Cita: ${appointment.service.name}`
+          : `Cita: ${appointment.business.name}`,
+        description,
+        start: {
+          dateTime: appointment.startAt.toISOString(),
+          timeZone: appointment.business.timezone,
+        },
+        end: {
+          dateTime: appointment.endAt.toISOString(),
+          timeZone: appointment.business.timezone,
+        },
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    },
+    "Google Calendar",
+  );
+  if (!req.ok) return req;
+  if (!req.response.ok) {
+    log.warn(
+      { appointmentId, businessId: appointment.businessId },
+      "no se pudo mover el evento en Calendar",
+    );
+    return { ok: false, error: await errorFrom(req.response, "Google Calendar") };
+  }
+
+  return { ok: true, eventId: appointment.googleEventId, created: false };
+}
+
 /** Cancela el evento de una cita; usado por el borrado de contacto. */
 export async function cancelAppointmentEvent(input: {
   businessId: string;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   BookOpen,
   Bot,
+  CalendarDays,
   Circle,
   CircleCheck,
   MessageCircle,
@@ -12,11 +13,18 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { envConfig } from "@/lib/config";
+import {
+  dateKeyInTimeZone,
+  fmtAgendaTime,
+  todayKey,
+} from "@/lib/agenda-dates";
 import { hasCapability } from "@/lib/permissions";
 import { requireUser } from "@/server/auth";
 import { AssistantToggle } from "@/components/assistant-toggle";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 function StatusItem({ done, label }: { done: boolean; label: string }) {
   return (
@@ -49,6 +57,32 @@ export default async function ResumenPage() {
       ])
     : [0, 0, 0];
   const [services, faqs, hours] = counts;
+
+  const timezone = business?.timezone ?? "America/Mexico_City";
+  const today = todayKey(timezone);
+  const todayAnchor = new Date(`${today}T12:00:00.000Z`).getTime();
+  const todayAppointments = business
+    ? (
+        await prisma.appointment.findMany({
+          where: {
+            businessId: business.id,
+            status: "BOOKED",
+            startAt: {
+              gte: new Date(todayAnchor - 36 * 3600 * 1000),
+              lte: new Date(todayAnchor + 36 * 3600 * 1000),
+            },
+            conversation: { isTest: false },
+          },
+          orderBy: { startAt: "asc" },
+          select: {
+            id: true,
+            startAt: true,
+            contact: { select: { name: true, phone: true } },
+            service: { select: { name: true } },
+          },
+        })
+      ).filter((row) => dateKeyInTimeZone(row.startAt, timezone) === today)
+    : [];
 
   const openrouterReady = Boolean(envConfig().OPENROUTER_API_KEY);
 
@@ -133,6 +167,64 @@ export default async function ResumenPage() {
                   <MessageCircle className="h-4 w-4" /> Probar
                 </Link>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Citas de hoy */}
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <CardTitle>Citas de hoy</CardTitle>
+                  <CardDescription>
+                    Lo que el asistente reservó para hoy en la agenda del negocio.
+                  </CardDescription>
+                </div>
+                <Link
+                  href={`/agenda?d=${today}`}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                >
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  Ver agenda
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {todayAppointments.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  Sin citas reservadas para hoy. Puedes revisar otros días en la agenda.
+                </p>
+              ) : (
+                <>
+                  <ul className="divide-y text-sm">
+                    {todayAppointments.slice(0, 4).map((appointment) => (
+                      <li
+                        key={appointment.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                      >
+                        <span className="font-medium tabular-nums">
+                          {fmtAgendaTime(appointment.startAt, timezone)}
+                          <span className="text-muted-foreground font-normal">
+                            {" · "}
+                            {appointment.contact?.name ||
+                              appointment.contact?.phone ||
+                              "Paciente"}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                          {appointment.service?.name ?? "Sin servicio"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {todayAppointments.length > 4 ? (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      +{todayAppointments.length - 4}{" "}
+                      {todayAppointments.length - 4 === 1 ? "cita más" : "citas más"} en la agenda.
+                    </p>
+                  ) : null}
+                </>
+              )}
             </CardContent>
           </Card>
 

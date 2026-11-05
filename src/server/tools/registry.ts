@@ -111,6 +111,7 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
             status: "BOOKED",
             startAt: { lt: windowEnd },
             endAt: { gt: windowStart },
+            conversation: { isTest: false },
           },
         });
 

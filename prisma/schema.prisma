@@ -65,6 +65,7 @@ model Business {
   hours              BusinessHour[]
   services           Service[]
   faqs               Faq[]
+  contacts           Contact[]
   conversations      Conversation[]
   jobs               AgentJob[]
   drafts             AppointmentDraft[]
@@ -138,18 +139,27 @@ model BusinessHour {
 // ---------------------------------------------------------------------------
 
 model Contact {
-  id        String   @id @default(cuid())
-  name      String   @default("")
-  phone     String?  @unique
-  email     String   @default("")
-  note      String   @default("") @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String    @id @default(cuid())
+  businessId    String
+  name          String    @default("")
+  phone         String?
+  email         String    @default("")
+  note          String    @default("") @db.Text
+  /// Oposición ARCO: bloquea recordatorios y envíos proactivos.
+  doNotContact  Boolean   @default(false)
+  optedOutAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
+  business      Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
   conversations Conversation[]
   drafts        AppointmentDraft[]
   appointments  Appointment[]
   activities    Activity[]
+
+  @@unique([businessId, phone])
+  @@index([businessId, name])
+  @@index([businessId, createdAt])
 }
 
 model Service {
@@ -522,6 +532,8 @@ model Appointment {
   startAt        DateTime
   endAt          DateTime
   status         AppointmentStatus @default(BOOKED)
+  cancelledAt    DateTime?
+  cancelReason   String            @default("") @db.Text
   iCalUID        String            @unique
   googleEventId  String?
   createdAt      DateTime          @default(now())
@@ -535,6 +547,9 @@ model Appointment {
   scheduledTasks SchedulerTask[]
 
   @@index([businessId, startAt])
+  @@index([businessId, status, startAt])
+  @@index([contactId, startAt])
+  @@index([conversationId])
 }
 
 // ---------------------------------------------------------------------------
@@ -547,7 +562,13 @@ enum ActivityKind {
   HANDOFF
   APPOINTMENT_PROPOSED
   APPOINTMENT_CONFIRMED
+  APPOINTMENT_CANCELLED
+  APPOINTMENT_RESCHEDULED
   CONTACT_DELETED
+  CONTACT_UPDATED
+  CONTACT_EXPORTED
+  CONTACT_OPTED_OUT
+  CONTACT_OPTED_IN
   SIMULATED
   ACCESS_REQUESTED
   ACCESS_APPROVED

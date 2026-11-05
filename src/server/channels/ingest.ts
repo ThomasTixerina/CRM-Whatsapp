@@ -19,8 +19,8 @@ export async function ingestInboundMessage(
   }
 
   const contact = await prisma.contact.upsert({
-    where: { phone: input.fromPhone },
-    create: { phone: input.fromPhone, name: input.contactName ?? "" },
+    where: { businessId_phone: { businessId: business.id, phone: input.fromPhone } },
+    create: { businessId: business.id, phone: input.fromPhone, name: input.contactName ?? "" },
     update: input.contactName ? { name: input.contactName } : {},
   });
 

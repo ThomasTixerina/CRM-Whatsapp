@@ -12,6 +12,8 @@ export const CAPABILITIES = [
   "appointments:view",
   "appointments:write",
   "contacts:view",
+  "contacts:write",
+  "contacts:export",
   "contacts:delete",
   "config:view",
   "config:write",
@@ -36,10 +38,12 @@ const AGENT: Capability[] = [
   "inbox:reply",
   "inbox:take",
   "appointments:write",
+  "contacts:write",
 ];
 
 const ADMIN: Capability[] = [
   ...AGENT,
+  "contacts:export",
   "contacts:delete",
   "config:view",
   "config:write",

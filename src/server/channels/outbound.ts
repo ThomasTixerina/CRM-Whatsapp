@@ -497,13 +497,16 @@ export async function deliverReminder(task: {
   const appointment = await prisma.appointment.findUnique({
     where: { id: task.appointmentId },
     include: {
-      contact: { select: { name: true } },
+      contact: { select: { name: true, doNotContact: true } },
       service: { select: { name: true } },
       conversation: { select: { id: true, channel: true, status: true } },
       business: { select: { id: true, timezone: true, reminderTemplate: true, reminderTemplateLanguage: true } },
     },
   });
   if (!appointment) return { ok: false, skippedReason: "La cita del recordatorio ya no existe." };
+  if (appointment.contact?.doNotContact) {
+    return { ok: false, skippedReason: "El contacto pidió no ser contactado (oposición ARCO)." };
+  }
   if (appointment.status !== "BOOKED") {
     return { ok: false, skippedReason: "La cita fue cancelada; no se envía recordatorio." };
   }
@@ -620,10 +623,16 @@ export async function sendTestWhatsApp(input: {
     return { ok: false, error: "Modo seguro activo: la prueba no se envió a YCloud." };
   }
 
-  const contact = await prisma.contact.findUnique({
-    where: { phone: input.to },
-    select: { id: true },
+  const contact = await prisma.contact.findFirst({
+    where: { businessId: input.businessId, phone: input.to },
+    select: { id: true, doNotContact: true },
   });
+  if (contact?.doNotContact) {
+    return {
+      ok: false,
+      error: "El contacto pidió no ser contactado. La prueba no se envió.",
+    };
+  }
   const conversation = contact
     ? await prisma.conversation.findFirst({
         where: { businessId: input.businessId, contactId: contact.id, channel: "WHATSAPP" },

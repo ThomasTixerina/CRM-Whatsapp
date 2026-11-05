@@ -6,6 +6,8 @@ import {
   Blocks,
   BookOpen,
   Bot,
+  CalendarDays,
+  Contact,
   FlaskConical,
   Gauge,
   MessagesSquare,
@@ -23,6 +25,8 @@ type Item = {
   configOnly?: boolean;
   usersOnly?: boolean;
   testOnly?: boolean;
+  agendaOnly?: boolean;
+  contactsOnly?: boolean;
 };
 
 const items: Item[] = [
@@ -33,6 +37,8 @@ const items: Item[] = [
   { href: "/canales", label: "Canales", icon: Radio, configOnly: true },
   { href: "/probar", label: "Probar", icon: FlaskConical, testOnly: true },
   { href: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays, agendaOnly: true },
+  { href: "/contactos", label: "Contactos", icon: Contact, contactsOnly: true },
   { href: "/actividad", label: "Actividad", icon: ScrollText },
   { href: "/ajustes", label: "Ajustes", icon: Settings, configOnly: true },
   { href: "/ajustes/usuarios", label: "Usuarios", icon: Users, usersOnly: true },
@@ -42,16 +48,22 @@ export function PanelNav({
   canViewConfig,
   canManageUsers,
   canTest,
+  canViewAgenda,
+  canViewContacts,
 }: {
   canViewConfig: boolean;
   canManageUsers: boolean;
   canTest: boolean;
+  canViewAgenda: boolean;
+  canViewContacts: boolean;
 }) {
   const pathname = usePathname();
   const visible = items.filter((item) => {
     if (item.configOnly && !canViewConfig) return false;
     if (item.usersOnly && !canManageUsers) return false;
     if (item.testOnly && !canTest) return false;
+    if (item.agendaOnly && !canViewAgenda) return false;
+    if (item.contactsOnly && !canViewContacts) return false;
     return true;
   });
 

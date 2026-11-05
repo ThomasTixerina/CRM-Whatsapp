@@ -62,6 +62,11 @@ export function initCap(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Quita puntos finales para no duplicarlos al cerrar una frase («Dr. T.T.»). */
+export function trimTrailingDots(text: string): string {
+  return text.replace(/\.+$/, "");
+}
+
 /** «9:45» o «09:45» → minutos desde medianoche; null si es inválido. */
 export function parseHHMM(raw: string): number | null {
   const m = raw.trim().match(/^(\d{1,2}):(\d{2})$/);

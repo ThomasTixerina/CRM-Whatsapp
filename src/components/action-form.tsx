@@ -31,6 +31,8 @@ type Props = {
   layout?: "stack" | "inline";
   className?: string;
   toastOk?: boolean;
+  /** Texto de confirmación antes de enviar (acciones destructivas). */
+  confirm?: string;
 };
 
 export function ActionForm({
@@ -43,8 +45,13 @@ export function ActionForm({
   layout = "stack",
   className,
   toastOk = true,
+  confirm,
 }: Props) {
   const [state, formAction, pending] = useActionState(action as ServerAction, {});
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    if (confirm && !window.confirm(confirm)) event.preventDefault();
+  }
 
   useEffect(() => {
     if (state.error) {
@@ -57,7 +64,11 @@ export function ActionForm({
 
   if (layout === "inline") {
     return (
-      <form action={formAction} className={cn("flex items-center gap-2", className)}>
+      <form
+        action={formAction}
+        onSubmit={handleSubmit}
+        className={cn("flex items-center gap-2", className)}
+      >
         {children}
         <Button type="submit" variant={variant} size={buttonSize} disabled={pending}>
           {pending ? "…" : submitLabel}
@@ -67,7 +78,7 @@ export function ActionForm({
   }
 
   return (
-    <form action={formAction} className={className}>
+    <form action={formAction} onSubmit={handleSubmit} className={className}>
       {children}
       {state.temp ? (
         <div className="bg-secondary text-secondary-foreground mt-3 rounded-lg border px-3 py-2 text-sm">

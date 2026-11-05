@@ -43,6 +43,10 @@ describe("matriz de capacidades", () => {
     expect(hasCapability("VIEWER", "inbox:view")).toBe(true);
     expect(hasCapability("VIEWER", "inbox:reply")).toBe(false);
     expect(hasCapability("VIEWER", "appointments:write")).toBe(false);
+    expect(hasCapability("VIEWER", "contacts:view")).toBe(true);
+    expect(hasCapability("VIEWER", "contacts:write")).toBe(false);
+    expect(hasCapability("VIEWER", "contacts:export")).toBe(false);
+    expect(hasCapability("VIEWER", "contacts:delete")).toBe(false);
     expect(hasCapability("VIEWER", "config:view")).toBe(false);
   });
 
@@ -50,6 +54,9 @@ describe("matriz de capacidades", () => {
     expect(hasCapability("AGENT", "inbox:reply")).toBe(true);
     expect(hasCapability("AGENT", "inbox:take")).toBe(true);
     expect(hasCapability("AGENT", "appointments:write")).toBe(true);
+    expect(hasCapability("AGENT", "contacts:write")).toBe(true);
+    expect(hasCapability("AGENT", "contacts:export")).toBe(false);
+    expect(hasCapability("AGENT", "contacts:delete")).toBe(false);
     expect(hasCapability("AGENT", "config:write")).toBe(false);
     expect(hasCapability("AGENT", "users:manage")).toBe(false);
     expect(hasCapability("AGENT", "business:delete")).toBe(false);
@@ -59,6 +66,8 @@ describe("matriz de capacidades", () => {
     expect(hasCapability("ADMIN", "config:write")).toBe(true);
     expect(hasCapability("ADMIN", "channels:write")).toBe(true);
     expect(hasCapability("ADMIN", "integrations:write")).toBe(true);
+    expect(hasCapability("ADMIN", "contacts:export")).toBe(true);
+    expect(hasCapability("ADMIN", "contacts:delete")).toBe(true);
     expect(hasCapability("ADMIN", "users:manage")).toBe(true);
     expect(hasCapability("ADMIN", "business:delete")).toBe(false);
   });

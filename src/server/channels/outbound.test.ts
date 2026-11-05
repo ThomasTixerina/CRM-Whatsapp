@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   conversationUpdate: vi.fn(),
   appointmentFindUnique: vi.fn(),
   contactFindUnique: vi.fn(),
+  contactFindFirst: vi.fn(),
   transaction: vi.fn(),
   sendYCloudMessage: vi.fn(),
   sendBaileysText: vi.fn(),
@@ -51,7 +52,7 @@ vi.mock("@/lib/prisma-client", () => {
       update: mocks.conversationUpdate,
     },
     appointment: { findUnique: mocks.appointmentFindUnique },
-    contact: { findUnique: mocks.contactFindUnique },
+    contact: { findUnique: mocks.contactFindUnique, findFirst: mocks.contactFindFirst },
     $transaction: (fn: (client: unknown) => Promise<unknown>) => mocks.transaction(fn, tx),
   };
   return { prisma };
@@ -110,6 +111,7 @@ beforeEach(() => {
   mocks.agentJobCreate.mockResolvedValue({ id: "job_reminder" });
   mocks.conversationUpdate.mockResolvedValue({});
   mocks.contactFindUnique.mockResolvedValue(null);
+  mocks.contactFindFirst.mockResolvedValue(null);
   mocks.conversationFindFirst.mockResolvedValue(null);
   mocks.transaction.mockImplementation(
     async (fn: (client: unknown) => Promise<unknown>, tx: unknown) => fn(tx),
@@ -444,6 +446,19 @@ describe("deliverReminder", () => {
     expect(mocks.agentJobCreate).not.toHaveBeenCalled();
   });
 
+  it("no envía recordatorio si el contacto tiene oposición ARCO", async () => {
+    mocks.appointmentFindUnique.mockResolvedValue(
+      appointment({ contact: { name: "Paco", doNotContact: true } }),
+    );
+
+    const result = await deliverReminder(task);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.skippedReason).toContain("no ser contactado");
+    expect(mocks.messageCreate).not.toHaveBeenCalled();
+    expect(mocks.agentJobCreate).not.toHaveBeenCalled();
+  });
+
   it("omite el recordatorio si la cita ya pasó", async () => {
     mocks.appointmentFindUnique.mockResolvedValue(
       appointment({ startAt: new Date(Date.now() - 3600 * 1000) }),
@@ -551,7 +566,7 @@ describe("sendTestWhatsApp", () => {
   const input = { businessId: "biz_1", to: "+5215511111111", text: "Hola" };
 
   it("envía texto libre si la ventana está abierta", async () => {
-    mocks.contactFindUnique.mockResolvedValue({ id: "contact_1" });
+    mocks.contactFindFirst.mockResolvedValue({ id: "contact_1", doNotContact: false });
     mocks.conversationFindFirst.mockResolvedValue({ lastInboundAt: new Date() });
 
     const result = await sendTestWhatsApp(input);
@@ -568,6 +583,16 @@ describe("sendTestWhatsApp", () => {
         }),
       }),
     );
+  });
+
+  it("no envía pruebas a un contacto con oposición ARCO", async () => {
+    mocks.contactFindFirst.mockResolvedValue({ id: "contact_1", doNotContact: true });
+
+    const result = await sendTestWhatsApp(input);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("no ser contactado");
+    expect(mocks.sendYCloudMessage).not.toHaveBeenCalled();
   });
 
   it("se niega a enviar libre si la ventana está cerrada y no hay plantilla", async () => {

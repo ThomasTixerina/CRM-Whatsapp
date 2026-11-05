@@ -14,6 +14,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const canViewConfig = hasCapability(user.role, "config:view");
   const canManageUsers = hasCapability(user.role, "users:manage");
   const canTest = hasCapability(user.role, "inbox:reply");
+  const canViewAgenda = hasCapability(user.role, "appointments:view");
+  const canViewContacts = hasCapability(user.role, "contacts:view");
   const settings = await prisma.agencySettings.findUnique({ where: { id: "main" } });
   const agencyName = settings?.agencyName ?? "Atiende";
   const hasLogo = Boolean(settings?.logoAssetId);
@@ -43,6 +45,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           canViewConfig={canViewConfig}
           canManageUsers={canManageUsers}
           canTest={canTest}
+          canViewAgenda={canViewAgenda}
+          canViewContacts={canViewContacts}
         />
         <div className="mt-auto px-4 pb-5">
           <Separator className="mb-3" />
