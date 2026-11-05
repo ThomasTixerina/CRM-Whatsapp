@@ -87,19 +87,23 @@ describe("filtros de la bandeja", () => {
   it("traduce cada filtro a una consulta del negocio", () => {
     expect(filterWhere(BUSINESS, "attention", USER)).toEqual({
       businessId: BUSINESS,
+      isTest: false,
       status: { in: ["HANDOFF", "NEEDS_ATTENTION"] },
     });
     expect(filterWhere(BUSINESS, "open", USER)).toEqual({
       businessId: BUSINESS,
+      isTest: false,
       status: "OPEN",
     });
     expect(filterWhere(BUSINESS, "mine", USER)).toEqual({
       businessId: BUSINESS,
+      isTest: false,
       takenById: USER,
       status: { not: "CLOSED" },
     });
     expect(filterWhere(BUSINESS, "closed", USER)).toEqual({
       businessId: BUSINESS,
+      isTest: false,
       status: "CLOSED",
     });
   });

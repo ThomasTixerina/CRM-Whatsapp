@@ -20,6 +20,8 @@ export type ToolContext = {
   conversationId: string;
   contactId: string | null;
   lastUserMessageAt: Date | null;
+  /** Conversación del simulador: no toca WhatsApp ni Calendar. */
+  isTest: boolean;
 };
 
 export type ToolDefinition = {
@@ -68,6 +70,7 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
           contactId: ctx.contactId,
           kind: "HANDOFF",
           summary: `Traspaso a una persona: ${motivo}`,
+          simulated: ctx.isTest,
         });
         await publishRealtimeEvent({
           businessId: ctx.business.id,
@@ -154,7 +157,7 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
           contactId: ctx.contactId,
           kind: "APPOINTMENT_PROPOSED",
           summary: `Propuesta de cita ${slot}${service ? ` (${service.name})` : ""}`,
-          simulated: ctx.business.safeMode,
+          simulated: ctx.isTest || ctx.business.safeMode,
         });
         return `Propuesta creada para ${slot}${service ? ` (${service.name}, ${duration} min)` : ""}. ` +
           "Dile al cliente que confirme en su siguiente mensaje para agendar.";
@@ -167,7 +170,9 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
         "Úsala SOLO cuando el cliente haya confirmado explícitamente (dijo sí a día, hora y servicio).",
       parameters: confirmArgs,
       handler: async () => {
-        const result = await confirmAppointment(ctx.conversationId, ctx.lastUserMessageAt);
+        const result = await confirmAppointment(ctx.conversationId, ctx.lastUserMessageAt, {
+          simulate: ctx.isTest,
+        });
         if (!result.ok) return result.reason;
         const appt = await prisma.appointment.findUnique({ where: { id: result.appointmentId } });
         if (!appt) return "Cita confirmada (no se pudo recuperar el detalle).";
@@ -177,10 +182,14 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
           conversationId: ctx.conversationId,
           contactId: ctx.contactId,
           kind: "APPOINTMENT_CONFIRMED",
-          summary: `Cita confirmada ${slot}`,
-          simulated: ctx.business.safeMode,
+          summary: ctx.isTest
+            ? `Cita confirmada en simulación ${slot}`
+            : `Cita confirmada ${slot}`,
+          simulated: ctx.isTest || ctx.business.safeMode,
         });
-        return `Cita confirmada para ${slot}.`;
+        return ctx.isTest
+          ? `Cita confirmada en simulación para ${slot}. No se escribió en Google Calendar ni se programó recordatorio.`
+          : `Cita confirmada para ${slot}.`;
       },
     },
   ];

@@ -26,13 +26,13 @@ export function filterWhere(
 ): Prisma.ConversationWhereInput {
   switch (filter) {
     case "attention":
-      return { businessId, status: { in: ["HANDOFF", "NEEDS_ATTENTION"] } };
+      return { businessId, isTest: false, status: { in: ["HANDOFF", "NEEDS_ATTENTION"] } };
     case "open":
-      return { businessId, status: "OPEN" };
+      return { businessId, isTest: false, status: "OPEN" };
     case "mine":
-      return { businessId, takenById: userId, status: { not: "CLOSED" } };
+      return { businessId, isTest: false, takenById: userId, status: { not: "CLOSED" } };
     case "closed":
-      return { businessId, status: "CLOSED" };
+      return { businessId, isTest: false, status: "CLOSED" };
   }
 }
 
@@ -83,20 +83,20 @@ export async function listConversations(input: {
 export async function inboxCounts(businessId: string, userId: string) {
   const [attention, open, mine, closed] = await Promise.all([
     prisma.conversation.count({
-      where: { businessId, status: { in: ["HANDOFF", "NEEDS_ATTENTION"] } },
+      where: { businessId, isTest: false, status: { in: ["HANDOFF", "NEEDS_ATTENTION"] } },
     }),
-    prisma.conversation.count({ where: { businessId, status: "OPEN" } }),
+    prisma.conversation.count({ where: { businessId, isTest: false, status: "OPEN" } }),
     prisma.conversation.count({
-      where: { businessId, takenById: userId, status: { not: "CLOSED" } },
+      where: { businessId, isTest: false, takenById: userId, status: { not: "CLOSED" } },
     }),
-    prisma.conversation.count({ where: { businessId, status: "CLOSED" } }),
+    prisma.conversation.count({ where: { businessId, isTest: false, status: "CLOSED" } }),
   ]);
   return { attention, open, mine, closed };
 }
 
 export async function getConversation(input: { businessId: string; conversationId: string }) {
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
     include: {
       contact: true,
       takenBy: { select: { id: true, name: true, email: true } },
@@ -151,7 +151,7 @@ export async function takeConversation(input: {
   actorName: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
     include: { takenBy: { select: { name: true, email: true } } },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
@@ -196,7 +196,7 @@ export async function releaseConversation(input: {
   allowOverride?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
   if (conversation.takenById && conversation.takenById !== input.userId && !input.allowOverride) {
@@ -231,7 +231,7 @@ export async function closeConversation(input: {
   actorName: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
   if (conversation.status === "CLOSED") return { ok: true };
@@ -258,7 +258,7 @@ export async function reopenConversation(input: {
   actorName: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };
   if (conversation.status === "OPEN") return { ok: true };
@@ -309,7 +309,7 @@ export async function sendHumanReply(input: {
   }
 
   const conversation = await prisma.conversation.findFirst({
-    where: { id: input.conversationId, businessId: input.businessId },
+    where: { id: input.conversationId, businessId: input.businessId, isTest: false },
     include: { contact: { select: { phone: true } } },
   });
   if (!conversation) return { ok: false, error: "Conversación no encontrada." };

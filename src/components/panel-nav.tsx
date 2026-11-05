@@ -22,6 +22,7 @@ type Item = {
   icon: React.ComponentType<{ className?: string }>;
   configOnly?: boolean;
   usersOnly?: boolean;
+  testOnly?: boolean;
 };
 
 const items: Item[] = [
@@ -30,7 +31,7 @@ const items: Item[] = [
   { href: "/conocimiento", label: "Conocimiento", icon: BookOpen, configOnly: true },
   { href: "/integraciones", label: "Integraciones", icon: Blocks, configOnly: true },
   { href: "/canales", label: "Canales", icon: Radio, configOnly: true },
-  { href: "/probar", label: "Probar", icon: FlaskConical, configOnly: true },
+  { href: "/probar", label: "Probar", icon: FlaskConical, testOnly: true },
   { href: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
   { href: "/actividad", label: "Actividad", icon: ScrollText },
   { href: "/ajustes", label: "Ajustes", icon: Settings, configOnly: true },
@@ -40,14 +41,17 @@ const items: Item[] = [
 export function PanelNav({
   canViewConfig,
   canManageUsers,
+  canTest,
 }: {
   canViewConfig: boolean;
   canManageUsers: boolean;
+  canTest: boolean;
 }) {
   const pathname = usePathname();
   const visible = items.filter((item) => {
     if (item.configOnly && !canViewConfig) return false;
     if (item.usersOnly && !canManageUsers) return false;
+    if (item.testOnly && !canTest) return false;
     return true;
   });
 

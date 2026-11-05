@@ -347,6 +347,9 @@ model Conversation {
   contactId     String?
   channel       ConversationChannel @default(WEB)
   status        ConversationStatus  @default(OPEN)
+  /// Conversaciones del simulador de Probar: usan el motor real pero no
+  /// aparecen en la bandeja ni crean citas/eventos externos.
+  isTest        Boolean             @default(false)
   handoffAt     DateTime?
   handoffReason String?             @db.Text
   /// Quién tiene el control humano. Es una señal de atención, no una
@@ -373,6 +376,7 @@ model Conversation {
   @@index([businessId, status])
   @@index([businessId, lastMessageAt])
   @@index([businessId, takenById])
+  @@index([businessId, isTest])
 }
 
 model Message {

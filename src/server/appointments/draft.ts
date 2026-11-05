@@ -83,6 +83,7 @@ async function finalizeAppointment(appointment: {
 export async function confirmAppointment(
   conversationId: string,
   clientMessageAt: Date | null,
+  options: { simulate?: boolean } = {},
 ): Promise<{ ok: true; appointmentId: string } | { ok: false; reason: string }> {
   const now = new Date();
   // La propuesta más reciente, esté pendiente o ya confirmada (para que un
@@ -98,7 +99,7 @@ export async function confirmAppointment(
   if (draft.status === "CONFIRMED") {
     const existing = await prisma.appointment.findUnique({ where: { draftId: draft.id } });
     if (existing) {
-      await finalizeAppointment(existing);
+      if (!options.simulate) await finalizeAppointment(existing);
       return { ok: true, appointmentId: existing.id };
     }
     return { ok: false, reason: "No hay ninguna propuesta de cita pendiente por confirmar." };
@@ -122,7 +123,7 @@ export async function confirmAppointment(
 
   const existing = await prisma.appointment.findUnique({ where: { draftId: draft.id } });
   if (existing) {
-    await finalizeAppointment(existing);
+    if (!options.simulate) await finalizeAppointment(existing);
     return { ok: true, appointmentId: existing.id };
   }
 
@@ -140,14 +141,14 @@ export async function confirmAppointment(
       },
     });
     await prisma.appointmentDraft.update({ where: { id: draft.id }, data: { status: "CONFIRMED" } });
-    await finalizeAppointment(appointment);
+    if (!options.simulate) await finalizeAppointment(appointment);
     return { ok: true, appointmentId: appointment.id };
   } catch (error) {
     // Carrera de confirmación: el único en `draftId` deja pasar a uno solo.
     if (isUniqueViolation(error)) {
       const winner = await prisma.appointment.findUnique({ where: { draftId: draft.id } });
       if (winner) {
-        await finalizeAppointment(winner);
+        if (!options.simulate) await finalizeAppointment(winner);
         return { ok: true, appointmentId: winner.id };
       }
     }

@@ -98,6 +98,7 @@ export async function runTurn(job: {
       contactId: conversation.contactId,
       kind: "URGENCY",
       summary: "Término de urgencia detectado; el asistente se silenció y la conversación espera a una persona.",
+      simulated: conversation.isTest,
     });
     await publishRealtimeEvent({
       businessId: business.id,
@@ -131,6 +132,7 @@ export async function runTurn(job: {
     conversationId: conversation.id,
     contactId: conversation.contactId,
     lastUserMessageAt: lastUser?.createdAt ?? null,
+    isTest: conversation.isTest,
   });
   const toolSpecs = tools.map(toToolSpec);
   const model = business.aiModel || process.env.AI_MODEL || "deepseek/deepseek-v4.1-flash";
