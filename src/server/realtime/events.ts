@@ -31,7 +31,17 @@ export async function publishRealtimeEvent(input: {
       payload: (input.payload ?? {}) as object,
     },
   });
-  const message = JSON.stringify({ id: event.id, businessId: event.businessId, type: event.type });
+  // El SSE solo difunde metadatos: nunca contenido de mensajes ni datos del
+  // contacto. `conversationId` permite refrescar solo el hilo afectado.
+  const payload = (input.payload ?? {}) as Record<string, unknown>;
+  const conversationId =
+    typeof payload.conversationId === "string" ? payload.conversationId : null;
+  const message = JSON.stringify({
+    id: event.id,
+    businessId: event.businessId,
+    type: event.type,
+    conversationId,
+  });
   const p = notifyPool();
   if (!p) return;
   await p.query("SELECT pg_notify('realtime', $1)", [message]).catch(() => {});

@@ -13,3 +13,4 @@
 | [0009](0009-calendar-read-blocking-write-best-effort.md) | Calendar: lectura bloqueante, escritura best-effort idempotente | Accepted | 2026-10-31 |
 | [0010](0010-baileys-inside-worker.md) | Baileys dentro del worker con puente de emisor | Accepted | 2026-11-02 |
 | [0011](0011-identity-memberships-and-approval.md) | Identidad por membresías, Google opcional y registro con aprobación | Accepted | 2026-11-04 |
+| [0012](0012-inbox-and-human-handoff.md) | Bandeja compartida con control humano y respuesta de persona | Accepted | 2026-11-04 |

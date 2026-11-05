@@ -227,6 +227,8 @@ model User {
   memberships    Membership[]
   invitations    Invitation[]    @relation("InvitedBy")
   reviewedAccess AccessRequest[] @relation("ReviewedBy")
+  authoredMessages   Message[]      @relation("MessageAuthor")
+  takenConversations Conversation[] @relation("ConversationTakenBy")
 }
 
 model Session {
@@ -335,6 +337,7 @@ enum ConversationStatus {
 enum MessageRole {
   USER
   ASSISTANT
+  HUMAN
   SYSTEM
 }
 
@@ -346,6 +349,11 @@ model Conversation {
   status        ConversationStatus  @default(OPEN)
   handoffAt     DateTime?
   handoffReason String?             @db.Text
+  /// Quién tiene el control humano. Es una señal de atención, no una
+  /// asignación de cola: otra persona puede responder, pero no "tomar" si
+  /// alguien más lo tiene.
+  takenById     String?
+  takenAt       DateTime?
   meta          Json?
   lastMessageAt DateTime            @default(now())
   lastInboundAt DateTime?
@@ -354,6 +362,7 @@ model Conversation {
 
   business       Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
   contact        Contact?           @relation(fields: [contactId], references: [id])
+  takenBy        User?              @relation("ConversationTakenBy", fields: [takenById], references: [id], onDelete: SetNull)
   messages       Message[]
   jobs           AgentJob[]
   drafts         AppointmentDraft[]
@@ -363,6 +372,7 @@ model Conversation {
 
   @@index([businessId, status])
   @@index([businessId, lastMessageAt])
+  @@index([businessId, takenById])
 }
 
 model Message {
@@ -370,6 +380,9 @@ model Message {
   conversationId   String
   messageKey       String?
   role             MessageRole
+  /// Persona que respondió cuando `role = HUMAN`. Null en mensajes de IA,
+  /// cliente y sistema.
+  authorUserId     String?
   content          String                 @db.Text
   toolCalls        Json?
   toolResults      Json?
@@ -384,9 +397,11 @@ model Message {
   createdAt        DateTime               @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User?        @relation("MessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
 
   @@unique([conversationId, messageKey])
   @@index([conversationId, createdAt])
+  @@index([authorUserId])
   @@index([deliveryStatus])
   @@index([externalId])
 }
@@ -540,6 +555,11 @@ enum ActivityKind {
   MEMBERSHIP_ROLE_CHANGED
   MEMBERSHIP_REVOKED
   MEMBERSHIP_DEACTIVATED
+  HUMAN_REPLY
+  CONVERSATION_TAKEN
+  CONVERSATION_RELEASED
+  CONVERSATION_CLOSED
+  CONVERSATION_REOPENED
   OTHER
 }
 

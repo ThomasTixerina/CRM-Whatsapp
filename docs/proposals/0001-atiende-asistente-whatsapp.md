@@ -375,6 +375,7 @@ alertas de salud (opcional).
 | 4 | YCloud y entrega real: cola de salida, ventana 24 h, plantillas, recordatorios, Canales | Cerrada con comentarios (2026-11-02) |
 | 4B | Canal de pruebas Baileys: socket en el worker, sesión cifrada, QR en panel, borrado de sesión | Implementada en local; pendiente emparejar un chip |
 | Cierre 1 | Identidad: membresías por negocio, Google opcional, registro con aprobación, usuarios y permisos (ADR-0011) | Cerrada (2026-11-04) |
+| Cierre 2 | Bandeja de conversaciones y handoff humano (propuesta 0002) | Implementada; pendiente revisión (2026-11-04) |
 
 Verificación de cierre de Fase 4: lint y typecheck limpios, 90 pruebas en 14
 archivos, `next build` en verde. Prueba de humo de Canales sobre el servidor

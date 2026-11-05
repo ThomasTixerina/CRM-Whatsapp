@@ -7,6 +7,7 @@ import { proposeAppointment, confirmAppointment } from "@/server/appointments/dr
 import { hasGoogleAccount } from "@/server/integrations/google/oauth";
 import { fetchExternalBusy, type BusyInterval } from "@/server/integrations/google/calendar";
 import { recordActivity } from "@/server/safety/activity";
+import { publishRealtimeEvent } from "@/server/realtime/events";
 
 // Herramientas base del asistente. Validan argumentos con Zod y corren en el
 // worker, así que no importan `server-only`. Las escrituras críticas (citas)
@@ -68,6 +69,11 @@ export function baseTools(ctx: ToolContext): ToolDefinition[] {
           kind: "HANDOFF",
           summary: `Traspaso a una persona: ${motivo}`,
         });
+        await publishRealtimeEvent({
+          businessId: ctx.business.id,
+          type: "conversation.handoff",
+          payload: { conversationId: ctx.conversationId, reason: motivo },
+        }).catch(() => undefined);
         return "Conversación pasada a una persona del equipo.";
       },
     },

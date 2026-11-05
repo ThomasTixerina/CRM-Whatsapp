@@ -44,6 +44,16 @@ export function fmtDate(date: Date | string, withTime = true): string {
   }).format(d);
 }
 
+/** Solo la hora, para las burbujas del hilo. */
+export function fmtTime(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat("es-MX", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  }).format(d);
+}
+
 export function fmtModelContext(tokens: number): string {
   return tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}K`;
 }

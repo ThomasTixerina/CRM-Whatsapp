@@ -172,9 +172,9 @@ export default async function ResumenPage() {
                 <div>
                   <p className="font-medium">Traspaso a humano</p>
                   <p className="text-muted-foreground text-xs mt-0.5">
-                    Bandeja en Conversaciones, handoff al instante. Llega con el motor de conversaciones (fase 2).
+                    Bandeja en Conversaciones con historial, control humano y respuesta como persona del equipo.
                   </p>
-                  <Badge variant="outline" className="mt-2">Fase 2</Badge>
+                  <Badge variant="secondary" className="mt-2">Disponible</Badge>
                 </div>
               </div>
             </CardContent>

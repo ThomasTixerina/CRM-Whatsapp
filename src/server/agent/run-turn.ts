@@ -99,6 +99,11 @@ export async function runTurn(job: {
       kind: "URGENCY",
       summary: "Término de urgencia detectado; el asistente se silenció y la conversación espera a una persona.",
     });
+    await publishRealtimeEvent({
+      businessId: business.id,
+      type: "conversation.handoff",
+      payload: { conversationId: conversation.id, reason: "urgencia" },
+    }).catch(() => undefined);
     turnLog.info("urgencia detectada; asistente silenciado");
     return;
   }
