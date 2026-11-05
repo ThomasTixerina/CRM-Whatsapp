@@ -70,8 +70,8 @@ sequenceDiagram
 - `Contact` gana `businessId` obligatorio y su unicidad pasa de `phone` global a
   `(businessId, phone)`. La migración hace backfill desde la primera
   conversación, propuesta o cita del contacto; si no hay ninguna, desde el
-  negocio más antiguo. Los contactos sin negocio posible se eliminan (no hay
-  datos de producción con ese caso).
+  negocio más antiguo. Si aun así queda un contacto sin negocio, la migración
+  se detiene con un error explícito para resolverlo a mano; no borra datos.
 - La ingesta de WhatsApp hace `upsert` por `(businessId, phone)`.
 - `/contactos` lista y busca contactos del negocio, con contadores y acceso al
   detalle.
@@ -90,7 +90,7 @@ sequenceDiagram
 
 | Derecho | Superficie | Implementación |
 |---|---|---|
-| Acceso / portabilidad | Detalle de contacto | `GET /api/contactos/[id]/export` autenticado y limitado al negocio; JSON con contacto, conversaciones, mensajes, citas y actividad. |
+| Acceso / portabilidad | Detalle de contacto | `GET /api/contactos/[id]/export` autenticado, limitado al negocio y con límite de descargas por usuario; JSON con contacto, conversaciones, mensajes, citas y actividad. |
 | Rectificación | Detalle de contacto | Formulario de nombre, correo y nota; `Activity CONTACT_UPDATED`. |
 | Cancelación | Detalle de contacto | Borrado con alcance de negocio, cancelación de Calendar y `Activity CONTACT_DELETED`. |
 | Oposición | Detalle de contacto | `doNotContact` + cancelación de recordatorios; `Activity CONTACT_OPTED_OUT` / `CONTACT_OPTED_IN`. |

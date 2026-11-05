@@ -55,8 +55,8 @@ Reglas concretas:
   aún no existía. Registra `APPOINTMENT_RESCHEDULED`.
 - **Contactos:** `Contact.businessId` obligatorio, unicidad `(businessId, phone)`
   y backfill desde conversación, propuesta o cita; si no hay rastro, desde el
-  negocio más antiguo. La ingesta de WhatsApp hace `upsert` por negocio y
-  teléfono.
+  negocio más antiguo. Si queda un contacto sin negocio, la migración falla en
+  vez de borrarlo. La ingesta de WhatsApp hace `upsert` por negocio y teléfono.
 - **ARCO:** rectificación de nombre, correo y nota (teléfono de solo lectura);
   oposición con `doNotContact` que cancela recordatorios y bloquea envíos de
   prueba, sin impedir respuestas a mensajes entrantes; exportación JSON con
@@ -87,10 +87,11 @@ consistentes.
   FreeBusy y se bloquea si Calendar no responde.
 - **Risks:** el backfill usa el negocio más antiguo solo cuando el contacto no
   tiene ningún rastro, lo que podría asignar mal un contacto huérfano en una
-  instalación multi-negocio; no había casos así al migrar. Si el token de
-  Google vence, la reprogramación queda bloqueada con un mensaje accionable
-  hasta reconectar Calendar. El export entrega PII: exige `contacts:export` y
-  registra `CONTACT_EXPORTED`.
+  instalación multi-negocio; si queda alguno sin negocio, la migración se detiene
+  para revisarlo a mano. Si el token de Google vence, la reprogramación queda
+  bloqueada con un mensaje accionable hasta reconectar Calendar. El export
+  entrega PII: exige `contacts:export`, limita descargas por usuario y registra
+  `CONTACT_EXPORTED`.
 
 ## Related Decisions
 

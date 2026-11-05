@@ -110,6 +110,15 @@ describe("listContacts", () => {
     for (const call of mocks.contactCount.mock.calls) {
       expect(call[0].where.businessId).toBe(BUSINESS);
     }
+    expect(mocks.contactFindMany.mock.calls[0][0].include._count).toEqual({
+      select: {
+        conversations: { where: { isTest: false } },
+        appointments: { where: { conversation: { isTest: false } } },
+      },
+    });
+    expect(mocks.contactCount.mock.calls[2][0].where.appointments).toEqual({
+      some: { status: "BOOKED", conversation: { isTest: false } },
+    });
   });
 
   it("busca por nombre, teléfono o correo dentro del negocio", async () => {
@@ -134,6 +143,9 @@ describe("getContact", () => {
         where: { id: "contact_1", businessId: BUSINESS },
       }),
     );
+    expect(mocks.contactFindFirst.mock.calls[0][0].include.appointments.where).toEqual({
+      conversation: { isTest: false },
+    });
   });
 });
 
@@ -359,6 +371,9 @@ describe("exportContactData", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    expect(mocks.contactFindFirst.mock.calls[0][0].include.appointments.where).toEqual({
+      conversation: { isTest: false },
+    });
     expect(result.data.business.name).toBe("Corpo Dental");
     expect(result.data.conversations[0].messages[0].content).toBe("Hola");
     expect(result.data.appointments[0].service).toBe("Limpieza dental");

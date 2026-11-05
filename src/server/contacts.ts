@@ -12,7 +12,12 @@ import type { Prisma } from "@/generated/prisma/client";
 // negocio no basta para leerlo, exportarlo ni borrarlo.
 
 const listInclude = {
-  _count: { select: { conversations: true, appointments: true } },
+  _count: {
+    select: {
+      conversations: { where: { isTest: false } },
+      appointments: { where: { conversation: { isTest: false } } },
+    },
+  },
   conversations: {
     where: { isTest: false },
     orderBy: { lastMessageAt: "desc" },
@@ -42,6 +47,8 @@ const detailInclude = {
     },
   },
   appointments: {
+    // Las citas del simulador (`isTest`) no forman parte de la ficha ARCO.
+    where: { conversation: { isTest: false } },
     orderBy: { startAt: "desc" },
     take: 30,
     include: { service: { select: { id: true, name: true } } },
@@ -83,7 +90,9 @@ export async function listContacts(input: {
     prisma.contact.count({
       where: {
         businessId: input.businessId,
-        appointments: { some: { status: "BOOKED" } },
+        appointments: {
+          some: { status: "BOOKED", conversation: { isTest: false } },
+        },
       },
     }),
   ]);
@@ -271,6 +280,8 @@ export async function exportContactData(input: {
         },
       },
       appointments: {
+        // La exportación ARCO no incluye citas del simulador.
+        where: { conversation: { isTest: false } },
         orderBy: { startAt: "asc" },
         include: { service: { select: { name: true } } },
       },

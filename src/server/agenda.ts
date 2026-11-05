@@ -78,11 +78,12 @@ export async function listAgenda(input: {
   search: string;
   timeZone: string;
 }): Promise<{ appointments: AgendaAppointment[]; counts: AgendaCounts }> {
-  // La ventana de 36 h alrededor del mediodía UTC cubre cualquier zona horaria
-  // sin calcular límites de día con offsets; luego se filtra por fecha local.
+  // La ventana de 48 h alrededor del mediodía UTC cubre el día local completo
+  // en cualquier zona (UTC-12 a UTC+14), incluido el borde tardío de UTC-12;
+  // luego se filtra por fecha local.
   const anchor = new Date(`${input.date}T12:00:00.000Z`);
-  const from = new Date(anchor.getTime() - 36 * 3600 * 1000);
-  const to = new Date(anchor.getTime() + 36 * 3600 * 1000);
+  const from = new Date(anchor.getTime() - 48 * 3600 * 1000);
+  const to = new Date(anchor.getTime() + 48 * 3600 * 1000);
 
   const where: Prisma.AppointmentWhereInput = {
     businessId: input.businessId,

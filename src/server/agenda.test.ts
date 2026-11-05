@@ -126,6 +126,23 @@ describe("listAgenda", () => {
     expect(result.counts).toEqual({ total: 1, booked: 1, cancelled: 0 });
   });
 
+  it("la ventana cubre el día local completo incluso en UTC-12", async () => {
+    await listAgenda({
+      businessId: "biz_1",
+      date: "2026-11-06",
+      status: "all",
+      search: "",
+      timeZone: "Etc/GMT+12",
+    });
+
+    const where = mocks.appointmentFindMany.mock.calls[0][0].where;
+    const from = where.startAt.gte as Date;
+    const to = where.startAt.lte as Date;
+    // 6 nov 23:59 en UTC-12 equivale a 7 nov 11:59 UTC.
+    expect(from.getTime()).toBeLessThanOrEqual(new Date("2026-11-05T10:00:00Z").getTime());
+    expect(to.getTime()).toBeGreaterThanOrEqual(new Date("2026-11-07T11:59:00Z").getTime());
+  });
+
   it("busca por nombre o teléfono sin perder los contadores del día", async () => {
     mocks.appointmentFindMany.mockResolvedValue([
       row("appt_1", "2026-11-05T23:00:00Z"),

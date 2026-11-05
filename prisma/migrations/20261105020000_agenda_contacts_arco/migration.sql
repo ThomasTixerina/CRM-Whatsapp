@@ -40,9 +40,16 @@ SET "businessId" = COALESCE(
   )
 );
 
--- Un contacto sin negocio no tiene dueño ni puede resolverse; no existen en
--- producción y la instalación siempre crea al menos un negocio.
-DELETE FROM "Contact" WHERE "businessId" IS NULL;
+-- Si queda un contacto sin negocio, no se borra silenciosamente: la migración
+-- se detiene para que un humano le asigne el negocio correcto. El fallback al
+-- negocio más antiguo solo aplica cuando no hay conversación, propuesta ni cita
+-- de la que inferirlo.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "Contact" WHERE "businessId" IS NULL) THEN
+    RAISE EXCEPTION 'Hay contactos sin businessId. Asigna un negocio antes de aplicar esta migración; no se borraron datos.';
+  END IF;
+END $$;
 
 ALTER TABLE "Contact" ALTER COLUMN "businessId" SET NOT NULL;
 

@@ -1,5 +1,30 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildEventResource, cancelEvent, insertEvent, queryFreeBusy } from "./calendar";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildEventResource,
+  cancelEvent,
+  insertEvent,
+  queryFreeBusy,
+  updateAppointmentEventTime,
+} from "./calendar";
+
+const wrapperMocks = vi.hoisted(() => ({
+  appointmentFindUnique: vi.fn(),
+  appointmentUpdate: vi.fn(),
+  loadAccessToken: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma-client", () => ({
+  prisma: {
+    appointment: {
+      findUnique: wrapperMocks.appointmentFindUnique,
+      update: wrapperMocks.appointmentUpdate,
+    },
+  },
+}));
+
+vi.mock("@/server/integrations/google/oauth", () => ({
+  loadAccessToken: wrapperMocks.loadAccessToken,
+}));
 
 const eventInput = {
   iCalUID: "atiende-draft123",
@@ -162,5 +187,74 @@ describe("queryFreeBusy", () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain("Google FreeBusy");
+  });
+});
+
+describe("updateAppointmentEventTime", () => {
+  const appointment = {
+    id: "appt_1",
+    businessId: "biz_1",
+    googleEventId: "evt_1",
+    iCalUID: "ical_1",
+    startAt: new Date("2026-11-06T17:00:00Z"),
+    endAt: new Date("2026-11-06T17:30:00Z"),
+    business: {
+      id: "biz_1",
+      name: "Corpo Dental",
+      timezone: "America/Mexico_City",
+      safeMode: false,
+    },
+    contact: { name: "Paco", phone: "+5215511111111" },
+    service: { name: "Limpieza dental" },
+  };
+
+  beforeEach(() => {
+    wrapperMocks.appointmentFindUnique.mockReset();
+    wrapperMocks.appointmentUpdate.mockReset();
+    wrapperMocks.loadAccessToken.mockReset();
+  });
+
+  it("mueve el evento existente con PATCH y conserva su id", async () => {
+    wrapperMocks.appointmentFindUnique.mockResolvedValue(appointment);
+    wrapperMocks.loadAccessToken.mockResolvedValue({ ok: true, accessToken: "token" });
+    const fetchMock = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) => jsonResponse({ id: "evt_1" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await updateAppointmentEventTime("appt_1");
+
+    expect(result).toEqual({ ok: true, eventId: "evt_1", created: false });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain("/calendars/primary/events/evt_1?sendUpdates=none");
+    expect(init?.method).toBe("PATCH");
+    const body = JSON.parse(String(init?.body)) as {
+      summary: string;
+      description: string;
+      start: { dateTime: string; timeZone: string };
+      end: { dateTime: string; timeZone: string };
+    };
+    expect(body.summary).toBe("Cita: Limpieza dental");
+    expect(body.description).toContain("Cliente: Paco · +5215511111111");
+    expect(body.description).toContain("Servicio: Limpieza dental");
+    expect(body.start).toEqual({
+      dateTime: "2026-11-06T17:00:00.000Z",
+      timeZone: "America/Mexico_City",
+    });
+    expect(body.end).toEqual({
+      dateTime: "2026-11-06T17:30:00.000Z",
+      timeZone: "America/Mexico_City",
+    });
+  });
+
+  it("devuelve error tipado si Google rechaza el PATCH", async () => {
+    wrapperMocks.appointmentFindUnique.mockResolvedValue(appointment);
+    wrapperMocks.loadAccessToken.mockResolvedValue({ ok: true, accessToken: "token" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", { status: 403 })));
+
+    const result = await updateAppointmentEventTime("appt_1");
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("Google Calendar");
   });
 });
