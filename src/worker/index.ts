@@ -7,6 +7,12 @@ import { isEncryptionKeySet } from "@/lib/crypto";
 import { acquireLeadership } from "@/server/agent/leader";
 import { claimJobs, executeJob, markJobFailed } from "@/server/agent/runner";
 import { claimDueTasks, executeTask, markTaskFailed } from "@/server/schedule/runner";
+import {
+  claimDueDeliveries,
+  executeDelivery,
+  markDeliveryFailed,
+} from "@/server/integrations/delivery";
+import { purgeIntegrationHistory } from "@/server/integrations/events";
 import { notifyHealthWebhook } from "@/server/health/notify";
 import { activeProviderId } from "@/server/channels/provider";
 import { startBaileysConnector, stopBaileysConnector } from "@/server/channels/baileys-connector";
@@ -14,6 +20,7 @@ import { startBaileysConnector, stopBaileysConnector } from "@/server/channels/b
 const WORKER_ID = process.env.WORKER_ID ?? `worker-${process.pid}-${Date.now()}`;
 const POLL_MS = 500;
 const HEARTBEAT_MS = 5_000;
+const INTEGRATION_PURGE_MS = 24 * 60 * 60 * 1000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -77,8 +84,27 @@ async function main(): Promise<void> {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 
-  // Bucle de consumo: reclama turnos de IA y tareas programadas, los ejecuta y repite.
+  // Purga diaria del historial de integraciones (retención de 30 días).
+  let nextPurgeAt = Date.now();
+  async function maybePurgeIntegrations(): Promise<void> {
+    if (Date.now() < nextPurgeAt) return;
+    nextPurgeAt = Date.now() + INTEGRATION_PURGE_MS;
+    try {
+      const purged = await purgeIntegrationHistory();
+      if (purged > 0) log.info({ purged }, "historial de integraciones purgado");
+    } catch (error) {
+      log.error(
+        { error: error instanceof Error ? error.message : String(error) },
+        "purga de integraciones falló",
+      );
+    }
+  }
+
+  // Bucle de consumo: reclama turnos de IA, tareas programadas y entregas de
+  // integraciones, los ejecuta y repite.
   while (!shuttingDown) {
+    await maybePurgeIntegrations();
+
     let jobs;
     try {
       jobs = await claimJobs(WORKER_ID);
@@ -118,7 +144,31 @@ async function main(): Promise<void> {
       }
     }
 
-    if (jobs.length === 0 && tasks.length === 0) {
+    let deliveries: Awaited<ReturnType<typeof claimDueDeliveries>> = [];
+    try {
+      deliveries = await claimDueDeliveries(WORKER_ID);
+    } catch (error) {
+      log.error(
+        { error: error instanceof Error ? error.message : String(error) },
+        "reclamo de entregas de integración falló",
+      );
+      deliveries = [];
+    }
+
+    for (const delivery of deliveries) {
+      try {
+        await executeDelivery(delivery);
+      } catch (error) {
+        await markDeliveryFailed(delivery, error).catch((e) =>
+          log.error(
+            { error: e instanceof Error ? e.message : String(e) },
+            "marcar entrega fallida falló",
+          ),
+        );
+      }
+    }
+
+    if (jobs.length === 0 && tasks.length === 0 && deliveries.length === 0) {
       await sleep(POLL_MS);
     }
   }

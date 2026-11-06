@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildAuthUrl, codeChallenge, generateCodeVerifier, generateState, loadAccessToken } from "./oauth";
+import {
+  CALENDAR_EVENTS_SCOPE,
+  GMAIL_SEND_SCOPE,
+  buildAuthUrl,
+  codeChallenge,
+  generateCodeVerifier,
+  generateState,
+  hasScope,
+  loadAccessToken,
+  mergeScopes,
+} from "./oauth";
 
 const prismaMock = vi.hoisted(() => ({
   oauthAccount: { findUnique: vi.fn() },
@@ -41,10 +51,40 @@ describe("OAuth PKCE", () => {
     expect(url).toContain("prompt=consent");
     expect(url).toContain("code_challenge_method=S256");
 
-    const scope = new URL(url).searchParams.get("scope") ?? "";
+    const parsed = new URL(url);
+    const scope = parsed.searchParams.get("scope") ?? "";
     expect(scope).toContain("calendar.events");
     expect(scope).toContain("calendar.freebusy");
     expect(scope).not.toContain("auth/calendar ");
+    expect(scope).not.toContain("gmail.send");
+    expect(parsed.searchParams.get("include_granted_scopes")).toBe("true");
+  });
+
+  it("pide Gmail de forma incremental sin perder Calendar", () => {
+    vi.stubEnv("GOOGLE_CLIENT_ID", "client123");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
+    vi.stubEnv("GOOGLE_REDIRECT_URI", "http://localhost:3000/cb");
+
+    const url = buildAuthUrl({ state: "s", codeVerifier: "v", feature: "gmail" });
+    const parsed = new URL(url);
+    const scope = parsed.searchParams.get("scope") ?? "";
+
+    expect(scope).toContain(GMAIL_SEND_SCOPE);
+    expect(scope).toContain(CALENDAR_EVENTS_SCOPE);
+    expect(parsed.searchParams.get("include_granted_scopes")).toBe("true");
+  });
+});
+
+describe("scopes", () => {
+  it("compara scopes exactos y acumula los ya concedidos", () => {
+    expect(hasScope(`${CALENDAR_EVENTS_SCOPE} ${GMAIL_SEND_SCOPE}`, GMAIL_SEND_SCOPE)).toBe(true);
+    expect(hasScope(CALENDAR_EVENTS_SCOPE, GMAIL_SEND_SCOPE)).toBe(false);
+    expect(mergeScopes(CALENDAR_EVENTS_SCOPE, GMAIL_SEND_SCOPE)).toBe(
+      `${CALENDAR_EVENTS_SCOPE} ${GMAIL_SEND_SCOPE}`,
+    );
+    expect(mergeScopes(`${CALENDAR_EVENTS_SCOPE} ${CALENDAR_EVENTS_SCOPE}`, GMAIL_SEND_SCOPE)).toBe(
+      `${CALENDAR_EVENTS_SCOPE} ${GMAIL_SEND_SCOPE}`,
+    );
   });
 });
 

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   recordActivity: vi.fn(),
   publish: vi.fn(),
   validateSlot: vi.fn(),
+  enqueueEvent: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -43,6 +44,9 @@ vi.mock("@/server/integrations/google/calendar", () => ({
 vi.mock("@/server/safety/activity", () => ({ recordActivity: mocks.recordActivity }));
 vi.mock("@/server/realtime/events", () => ({ publishRealtimeEvent: mocks.publish }));
 vi.mock("@/server/appointments/slots", () => ({ validateProposedSlot: mocks.validateSlot }));
+vi.mock("@/server/integrations/events", () => ({
+  enqueueAppointmentEvent: mocks.enqueueEvent,
+}));
 
 function appointmentFixture(overrides: Record<string, unknown> = {}) {
   return {
@@ -85,6 +89,7 @@ beforeEach(() => {
   mocks.recordActivity.mockResolvedValue(undefined);
   mocks.publish.mockResolvedValue(undefined);
   mocks.validateSlot.mockReturnValue({ ok: true });
+  mocks.enqueueEvent.mockResolvedValue({ enqueued: true, eventId: "evt_1" });
 });
 
 describe("listAgenda", () => {
@@ -227,6 +232,13 @@ describe("cancelAppointment", () => {
     expect(mocks.recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "APPOINTMENT_CANCELLED" }),
     );
+    expect(mocks.enqueueEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "appointment.cancelled",
+        appointmentId: "appt_1",
+        dedupeKey: "appointment.cancelled:appt_1",
+      }),
+    );
   });
 
   it("es idempotente: una cita ya cancelada no vuelve a escribir", async () => {
@@ -244,6 +256,7 @@ describe("cancelAppointment", () => {
     expect(result).toEqual({ ok: true, calendar: "skipped" });
     expect(mocks.appointmentUpdate).not.toHaveBeenCalled();
     expect(mocks.cancelEvent).not.toHaveBeenCalled();
+    expect(mocks.enqueueEvent).not.toHaveBeenCalled();
   });
 
   it("no cancela el evento si el modo seguro está activo", async () => {
@@ -308,6 +321,15 @@ describe("rescheduleAppointment", () => {
     expect(mocks.updateEvent).toHaveBeenCalledWith("appt_1");
     expect(mocks.recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "APPOINTMENT_RESCHEDULED" }),
+    );
+    expect(mocks.enqueueEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "appointment.rescheduled",
+        appointmentId: "appt_1",
+        previousStartAt: new Date("2026-11-06T16:00:00Z"),
+        dedupeKey:
+          "appointment.rescheduled:appt_1:2026-11-06T16:00:00.000Z:2026-11-06T18:00:00.000Z",
+      }),
     );
   });
 

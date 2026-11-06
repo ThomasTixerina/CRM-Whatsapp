@@ -24,6 +24,7 @@ import {
   updateAppointmentEventTime,
 } from "@/server/integrations/google/calendar";
 import { validateProposedSlot } from "@/server/appointments/slots";
+import { enqueueAppointmentEvent } from "@/server/integrations/events";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 
 // Agenda operativa del panel (propuesta 0004, fase 3). El asistente sigue
@@ -225,6 +226,20 @@ export async function cancelAppointment(input: {
     payload: { appointmentId: appointment.id, conversationId: appointment.conversationId },
   }).catch(() => undefined);
 
+  try {
+    await enqueueAppointmentEvent({
+      businessId: input.businessId,
+      appointmentId: appointment.id,
+      type: "appointment.cancelled",
+      dedupeKey: `appointment.cancelled:${appointment.id}`,
+    });
+  } catch (error) {
+    log.warn(
+      { appointmentId: appointment.id, err: error },
+      "no se pudo encolar el correo de cancelación",
+    );
+  }
+
   return { ok: true, calendar };
 }
 
@@ -395,6 +410,21 @@ export async function rescheduleAppointment(input: {
     type: "appointment.rescheduled",
     payload: { appointmentId: appointment.id, conversationId: appointment.conversationId },
   }).catch(() => undefined);
+
+  try {
+    await enqueueAppointmentEvent({
+      businessId: input.businessId,
+      appointmentId: appointment.id,
+      type: "appointment.rescheduled",
+      dedupeKey: `appointment.rescheduled:${appointment.id}:${appointment.startAt.toISOString()}:${input.startAt.toISOString()}`,
+      previousStartAt: appointment.startAt,
+    });
+  } catch (error) {
+    log.warn(
+      { appointmentId: appointment.id, err: error },
+      "no se pudo encolar el correo de reprogramación",
+    );
+  }
 
   return { ok: true, calendar };
 }

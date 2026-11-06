@@ -58,26 +58,33 @@ model Business {
   whatsappNumber           String   @default("")
   reminderTemplate         String   @default("")
   reminderTemplateLanguage String   @default("es_MX")
+  // Gmail (propuesta 0005): el envío es opt-in por negocio. La cuenta y los
+  // tokens viven en `OauthAccount`; aquí solo va la configuración no secreta.
+  gmailEnabled             Boolean  @default(false)
+  gmailFromName            String   @default("")
+  gmailEvents              String[] @default([])
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
-  behavior           AssistantBehavior?
-  hours              BusinessHour[]
-  services           Service[]
-  faqs               Faq[]
-  contacts           Contact[]
-  conversations      Conversation[]
-  jobs               AgentJob[]
-  drafts             AppointmentDraft[]
-  appointments       Appointment[]
-  activities         Activity[]
-  realtimeEvents     RealtimeEvent[]
-  scheduledTasks     SchedulerTask[]
-  oauthAccount       OauthAccount?
-  integrationSecrets IntegrationSecret[]
-  memberships        Membership[]
-  invitations        Invitation[]
-  accessRequests     AccessRequest[]
+  behavior              AssistantBehavior?
+  hours                 BusinessHour[]
+  services              Service[]
+  faqs                  Faq[]
+  contacts              Contact[]
+  conversations         Conversation[]
+  jobs                  AgentJob[]
+  drafts                AppointmentDraft[]
+  appointments          Appointment[]
+  activities            Activity[]
+  realtimeEvents        RealtimeEvent[]
+  scheduledTasks        SchedulerTask[]
+  oauthAccount          OauthAccount?
+  integrationSecrets    IntegrationSecret[]
+  integrationEvents     IntegrationEvent[]
+  integrationDeliveries IntegrationDelivery[]
+  memberships           Membership[]
+  invitations           Invitation[]
+  accessRequests        AccessRequest[]
 }
 
 // ---------------------------------------------------------------------------
@@ -139,17 +146,17 @@ model BusinessHour {
 // ---------------------------------------------------------------------------
 
 model Contact {
-  id            String    @id @default(cuid())
-  businessId    String
-  name          String    @default("")
-  phone         String?
-  email         String    @default("")
-  note          String    @default("") @db.Text
+  id           String    @id @default(cuid())
+  businessId   String
+  name         String    @default("")
+  phone        String?
+  email        String    @default("")
+  note         String    @default("") @db.Text
   /// Oposición ARCO: bloquea recordatorios y envíos proactivos.
-  doNotContact  Boolean   @default(false)
-  optedOutAt    DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  doNotContact Boolean   @default(false)
+  optedOutAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   business      Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
   conversations Conversation[]
@@ -233,12 +240,12 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  sessions       Session[]
-  memberships    Membership[]
-  invitations    Invitation[]    @relation("InvitedBy")
-  reviewedAccess AccessRequest[] @relation("ReviewedBy")
-  authoredMessages   Message[]      @relation("MessageAuthor")
-  takenConversations Conversation[] @relation("ConversationTakenBy")
+  sessions           Session[]
+  memberships        Membership[]
+  invitations        Invitation[]    @relation("InvitedBy")
+  reviewedAccess     AccessRequest[] @relation("ReviewedBy")
+  authoredMessages   Message[]       @relation("MessageAuthor")
+  takenConversations Conversation[]  @relation("ConversationTakenBy")
 }
 
 model Session {
@@ -580,6 +587,9 @@ enum ActivityKind {
   MEMBERSHIP_ROLE_CHANGED
   MEMBERSHIP_REVOKED
   MEMBERSHIP_DEACTIVATED
+  EMAIL_SENT
+  EMAIL_FAILED
+  INTEGRATION_FAILED
   HUMAN_REPLY
   CONVERSATION_TAKEN
   CONVERSATION_RELEASED
@@ -696,4 +706,76 @@ model IntegrationSecret {
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, integration, name])
+}
+
+// ---------------------------------------------------------------------------
+// Integraciones salientes (propuesta 0005): outbox de eventos y entregas.
+// `IntegrationEvent` es el hecho de dominio durable; `IntegrationDelivery` es
+// el intento por canal. El worker reclama entregas con SKIP LOCKED y reintenta
+// con backoff. Gmail es el primer canal; Sheets reutilizará el mismo outbox.
+// ---------------------------------------------------------------------------
+
+enum IntegrationChannel {
+  GMAIL
+  SHEETS
+}
+
+enum IntegrationEventStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  PARTIAL
+  FAILED
+  SKIPPED
+}
+
+enum IntegrationDeliveryStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
+  SKIPPED
+}
+
+model IntegrationEvent {
+  id         String                 @id @default(cuid())
+  businessId String
+  type       String
+  dedupeKey  String
+  payload    Json
+  status     IntegrationEventStatus @default(PENDING)
+  occurredAt DateTime               @default(now())
+  createdAt  DateTime               @default(now())
+
+  business   Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  deliveries IntegrationDelivery[]
+
+  @@unique([businessId, dedupeKey])
+  @@index([businessId, occurredAt])
+  @@index([status, occurredAt])
+}
+
+model IntegrationDelivery {
+  id             String                    @id @default(cuid())
+  eventId        String
+  businessId     String
+  destinationKey String
+  channel        IntegrationChannel
+  status         IntegrationDeliveryStatus @default(PENDING)
+  attempts       Int                       @default(0)
+  availableAt    DateTime                  @default(now())
+  responseStatus Int?
+  lastError      String?                   @db.Text
+  lockedBy       String?
+  lockedAt       DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  event    IntegrationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, destinationKey])
+  @@index([status, availableAt])
+  @@index([businessId, createdAt])
 }

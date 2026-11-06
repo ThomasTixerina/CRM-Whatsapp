@@ -16,3 +16,4 @@
 | [0012](0012-inbox-and-human-handoff.md) | Bandeja compartida con control humano y respuesta de persona | Accepted | 2026-11-04 |
 | [0013](0013-probar-isolated-simulator.md) | Simulador de Probar aislado con conversaciones `isTest` | Accepted | 2026-11-04 |
 | [0014](0014-agenda-contacts-arco.md) | Agenda operativa, contactos por negocio y derechos ARCO | Accepted | 2026-11-05 |
+| [0015](0015-integration-outbox-gmail.md) | Outbox de integraciones y Gmail | Accepted | 2026-11-06 |

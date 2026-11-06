@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   draftUpdate: vi.fn(),
   appointmentFindUnique: vi.fn(),
   appointmentCreate: vi.fn(),
+  enqueueEvent: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma-client", () => ({
@@ -27,6 +28,10 @@ vi.mock("@/server/schedule/tasks", () => ({
 
 vi.mock("@/server/integrations/google/calendar", () => ({
   syncAppointmentToCalendar: vi.fn(async () => ({ ok: true, eventId: "evt", created: true })),
+}));
+
+vi.mock("@/server/integrations/events", () => ({
+  enqueueAppointmentEvent: mocks.enqueueEvent,
 }));
 
 const draft = {
@@ -53,6 +58,7 @@ beforeEach(() => {
     conversationId: draft.conversationId,
     startAt: draft.startAt,
   });
+  mocks.enqueueEvent.mockResolvedValue({ enqueued: true, eventId: "evt_1" });
 });
 
 describe("confirmAppointment — consentimiento (ADR-0004)", () => {
@@ -73,6 +79,13 @@ describe("confirmAppointment — consentimiento (ADR-0004)", () => {
       where: { id: draft.id },
       data: { status: "CONFIRMED" },
     });
+    expect(mocks.enqueueEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "appointment.confirmed",
+        appointmentId: "appt_1",
+        dedupeKey: "appointment.confirmed:appt_1",
+      }),
+    );
   });
 
   it("rechaza si el turno no tiene mensaje de cliente", async () => {

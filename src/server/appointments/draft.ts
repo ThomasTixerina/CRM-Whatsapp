@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma-client";
 import { log } from "@/lib/log";
 import { scheduleReminder } from "@/server/schedule/tasks";
 import { syncAppointmentToCalendar } from "@/server/integrations/google/calendar";
+import { enqueueAppointmentEvent } from "@/server/integrations/events";
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // token de confirmación: 12 h (criterio 6)
 
@@ -71,6 +72,21 @@ async function finalizeAppointment(appointment: {
     await syncAppointmentToCalendar(appointment.id);
   } catch (error) {
     log.warn({ appointmentId: appointment.id, err: error }, "error sincronizando la cita con Calendar");
+  }
+  try {
+    await enqueueAppointmentEvent({
+      businessId: appointment.businessId,
+      appointmentId: appointment.id,
+      type: "appointment.confirmed",
+      dedupeKey: `appointment.confirmed:${appointment.id}`,
+    });
+  } catch (error) {
+    // El correo es un efecto secundario: si el outbox falla, la cita sigue
+    // confirmada y el fallo queda en el log para revisión.
+    log.warn(
+      { appointmentId: appointment.id, err: error },
+      "no se pudo encolar el correo de confirmación",
+    );
   }
 }
 
