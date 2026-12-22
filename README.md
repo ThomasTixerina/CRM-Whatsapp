@@ -44,7 +44,7 @@ Para probarlo en tu computadora **no necesitas nada de eso**, ni tarjeta, ni Doc
 
 ```bash
 # 1. Clona el repo
-git clone https://github.com/ThomasTixerina/CRM-Whatsapp.git atiende
+git clone https://github.com/ThomasTixerina/atiende.git atiende
 cd atiende
 
 # 2. Instala dependencias
