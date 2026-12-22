@@ -167,7 +167,7 @@ El repo trae `Dockerfile` y `railway.json`: puedes conectarlo a Railway, agregar
 - **Canal WhatsApp** detrás de una interfaz: `YCloudProvider` (oficial) y `BaileysProvider` (solo pruebas).
 - **Integraciones**: Google Calendar, Gmail, Google Sheets, Slack, Stripe, webhooks genéricos.
 - **Seguridad**: sesiones opacas propias (scrypt), cifrado AES-256-GCM, verificación de firma en webhooks, modo seguro y evaluación de urgencias, protección contra inyección de prompt.
-- **Pruebas**: 111 pruebas automatizadas; `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+- **Pruebas**: 260 pruebas automatizadas; `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
 
 ```
 src/
