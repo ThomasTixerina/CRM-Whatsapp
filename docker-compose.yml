@@ -1,0 +1,58 @@
+# Atiende — puesta en marcha con Docker (web + worker + PostgreSQL)
+#
+#   1) cp .env.example .env   y llena ENCRYPTION_KEY, OPENROUTER_API_KEY, ADMIN_EMAIL/ADMIN_PASSWORD
+#   2) docker compose up -d --build
+#   3) abre http://localhost:3000
+#
+# En producción cambia APP_URL a tu dominio con HTTPS (necesario para el webhook de YCloud).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: atiende
+      POSTGRES_PASSWORD: atiende
+      POSTGRES_DB: atiende
+    volumes:
+      - atiende_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atiende -d atiende"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      SERVICE_ROLE: web
+      RUN_MIGRATIONS: "true"
+      RUN_BOOTSTRAP: "true"
+      PORT: "3000"
+      DATABASE_URL: postgresql://atiende:atiende@db:5432/atiende?schema=public
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      SERVICE_ROLE: worker
+      RUN_MIGRATIONS: "false"
+      RUN_BOOTSTRAP: "false"
+      DATABASE_URL: postgresql://atiende:atiende@db:5432/atiende?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+volumes:
+  atiende_pgdata:
